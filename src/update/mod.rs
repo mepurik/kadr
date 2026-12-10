@@ -1,3 +1,4 @@
+mod exe_version;
 mod install;
 mod release;
 
@@ -131,12 +132,17 @@ impl Updater {
             .executable
             .clone()
             .ok_or("Откройте приложение через Kadr.exe.")?;
-        tokio::task::spawn_blocking(move || install::replace(&executable, &image))
+        let version = release.version.clone();
+        tokio::task::spawn_blocking(move || install::replace(&executable, &image, &version))
             .await
             .map_err(|_| "Не удалось запустить установку обновления.")?
-            .map_err(
-                |_| "Не удалось заменить Kadr.exe. Проверьте права на запись в папку приложения.",
-            )?;
+            .map_err(|error| {
+                if error.kind() == std::io::ErrorKind::InvalidData {
+                    "Версия в загруженном Kadr.exe отличается от тега выпуска."
+                } else {
+                    "Не удалось заменить Kadr.exe. Проверьте права на запись в папку приложения."
+                }
+            })?;
         Ok(Phase::Installed {
             version: release.version.to_string(),
         })

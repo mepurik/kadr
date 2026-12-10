@@ -1,6 +1,6 @@
 [package]
 name = "kadr"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.92"
 
@@ -19,7 +19,7 @@ tokio = { version = "=1.54.1", features = ["rt-multi-thread", "io-util", "macros
 url = "=2.5.9"
 webview2-com = "=0.39.1"
 windows-core = "=0.62.2"
-windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 wry = "=0.58.2"
 
 [build-dependencies]

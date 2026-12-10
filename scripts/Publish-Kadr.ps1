@@ -21,6 +21,13 @@ Close-Kadr $release
 cargo build --manifest-path $manifest --release --locked --target-dir (Join-Path $root 'target') -q
 if ($LASTEXITCODE -ne 0) { throw "Cargo build failed with exit code $LASTEXITCODE" }
 
+$manifestVersion = (Select-String -LiteralPath $manifest -Pattern '^version = "([^"]+)"').Matches.Groups[1].Value
+$builtVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($release)
+$resourceVersion = "$($builtVersion.FileMajorPart).$($builtVersion.FileMinorPart).$($builtVersion.FileBuildPart)"
+if ($resourceVersion -ne $manifestVersion) {
+    throw "Executable version $resourceVersion does not match Cargo version $manifestVersion"
+}
+
 $staging = Join-Path $root ('.Kadr-' + [Guid]::NewGuid().ToString('N') + '.tmp')
 $backup = "$staging.bak"
 try {

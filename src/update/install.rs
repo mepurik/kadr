@@ -13,7 +13,7 @@ pub fn clean_previous(executable: &Path) {
     }
 }
 
-pub fn replace(executable: &Path, image: &[u8]) -> io::Result<()> {
+pub fn replace(executable: &Path, image: &[u8], version: &semver::Version) -> io::Result<()> {
     let _lock = lock(executable)?;
     let backup = executable.with_file_name(BACKUP);
     if backup.exists() {
@@ -33,6 +33,12 @@ pub fn replace(executable: &Path, image: &[u8]) -> io::Result<()> {
     let contents = output.write_all(image).and_then(|()| output.sync_all());
     drop(output);
     let result = contents.and_then(|()| {
+        if &super::exe_version::read(&staged)? != version {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "File version differs from the release tag",
+            ));
+        }
         fs::rename(executable, &backup)?;
         if let Err(error) = fs::rename(&staged, executable) {
             fs::rename(&backup, executable)?;
