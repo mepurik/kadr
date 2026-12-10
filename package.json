@@ -1,0 +1,14 @@
+{
+  "name": "kadr-gpu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild gpu/entry.js --bundle --format=iife --minify --legal-comments=eof --outfile=ui/gpu-bridge.js"
+  },
+  "dependencies": {
+    "anime4k-webgpu": "1.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,6 @@
+/target/
+/node_modules/
+/Kadr*.exe
+/.Kadr-*.tmp
+/.kadr-update.lock
+/.kadr-previous

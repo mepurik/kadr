@@ -1,0 +1,29 @@
+[package]
+name = "kadr"
+version = "0.4.1"
+edition = "2024"
+rust-version = "1.92"
+
+[dependencies]
+chacha20poly1305 = "=0.11.0"
+getrandom = "=0.4.4"
+spake2 = "=0.4.0"
+semver = "=1.0.28"
+sha2 = "=0.11.3"
+reqwest = { version = "=0.13.5", default-features = false, features = ["native-tls", "query", "json", "http2", "system-proxy"] }
+scraper = "=0.29.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tao = "=0.38.0"
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "io-util", "macros", "net", "sync", "time"] }
+url = "=2.5.9"
+webview2-com = "=0.39.1"
+windows-core = "=0.62.2"
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+wry = "=0.58.2"
+
+[build-dependencies]
+embed-resource = "=3.0.12"
+
+[profile.release]
+strip = true
