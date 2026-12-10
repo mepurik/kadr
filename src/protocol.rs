@@ -59,9 +59,9 @@ pub async fn serve(
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/library.js"),
         ),
-        "/kodik.js" => asset(
+        "/embedded-playback.js" => asset(
             "text/javascript; charset=utf-8",
-            include_bytes!("../ui/kodik.js"),
+            include_bytes!("../ui/embedded-playback.js"),
         ),
         "/personalization.js" => asset(
             "text/javascript; charset=utf-8",

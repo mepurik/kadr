@@ -78,7 +78,7 @@ export function showSettings(main, signal) {
     el("div", { class: "section-head" }, el("h1", {}, "Настройки")),
     el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme)),
     el("section", { class: "settings-block" }, el("h2", {}, "Воспроизведение"),
-      skip.label, el("p", { class: "muted" }, "Работает в Kodik, если у серии есть таймкоды.")),
+      skip.label, el("p", { class: "muted" }, "Работает в Kodik и CVH, если у серии есть таймкоды.")),
     miniBindingsPanel(),
     updatePanel(signal),
     el("section", { class: "settings-block" }, el("h2", {}, "Улучшение изображения"),

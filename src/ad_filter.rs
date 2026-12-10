@@ -39,6 +39,7 @@ const AD_HOSTS: &[&str] = &[
     "googleadservices.com",
     "googlesyndication.com",
     "mc.yandex.ru",
+    "log.strm.yandex.ru",
     "mc.yandex.com",
     "oritooep.win",
     "popads.net",
@@ -46,9 +47,16 @@ const AD_HOSTS: &[&str] = &[
     "serving-sys.com",
     "top-fwz1.mail.ru",
     "wrapper.bracdn.online",
+    "weborama-tech.ru",
     "yandexadexchange.net",
 ];
-const CHANNEL_PATHS: &[(&str, &str)] = &[("yandex.ru", "/ads"), ("yandex.com", "/ads")];
+const CHANNEL_PATHS: &[(&str, &str)] = &[
+    ("yandex.ru", "/ads"),
+    ("yandex.com", "/ads"),
+    ("ya.ru", "/ads"),
+    ("strm.yandex.net", "/vh-adfoxui-converted"),
+    ("yastatic.net", "/partner-code-bundles"),
+];
 const TAG_NAMES: &[&str] = &["vast", "vmap", "vpaid"];
 const KODIK_ASSET_HOSTS: &[&str] = &[
     "kodikplayer.com",
@@ -83,11 +91,13 @@ pub fn install(view: &WebView) -> windows_core::Result<()> {
             }
         }
         for (domain, path) in CHANNEL_PATHS {
-            source_filter.AddWebResourceRequestedFilterWithRequestSourceKinds(
-                &HSTRING::from(format!("*://{domain}{path}*")),
-                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-                COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
-            )?;
+            for authority in [domain.to_string(), format!("*.{domain}")] {
+                source_filter.AddWebResourceRequestedFilterWithRequestSourceKinds(
+                    &HSTRING::from(format!("*://{authority}{path}*")),
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+                )?;
+            }
         }
         for tag in TAG_NAMES {
             source_filter.AddWebResourceRequestedFilterWithRequestSourceKinds(
@@ -151,7 +161,7 @@ fn is_ad_request(url: &url::Url) -> bool {
     let path = url.path();
     matches_host(host, AD_HOSTS)
         || CHANNEL_PATHS.iter().any(|(domain, prefix)| {
-            host == *domain
+            matches_host(host, &[*domain])
                 && path
                     .strip_prefix(prefix)
                     .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
@@ -221,6 +231,8 @@ mod tests {
             "https://pet.umwiba.com/vast/otm/manifest.xml",
             "https://any.example/api/vmap.xml?zone=123",
             "https://yandex.ru/ads/example",
+            "https://ya.ru/ads/adfox/123",
+            "https://strm-rad-25.strm.yandex.net/vh-adfoxui-converted/vod-content/ad.mp4",
         ] {
             assert!(is_ad_request(&url::Url::parse(url).unwrap()), "{url}");
         }
@@ -237,6 +249,8 @@ mod tests {
             "https://buzzoola.com.example/videos",
             "https://cdn.example/media/vast.mp4",
             "https://yandex.ru/adsorption/index",
+            "https://ok6-13.vkuser.net/?video=episode",
+            "https://strm-rad-25.strm.yandex.net/ordinary-media/video.mp4",
         ] {
             assert!(!is_ad_request(&url::Url::parse(url).unwrap()), "{url}");
         }

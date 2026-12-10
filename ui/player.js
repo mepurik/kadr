@@ -1,6 +1,6 @@
 import { action, api, el, link, notice } from "./view.js";
 import { library, save } from "./library.js";
-import { isKodik, listenToKodik } from "./kodik.js";
+import { isKodik, listenToPlayback, supportsTransport } from "./embedded-playback.js";
 import { setupUpscale } from "./upscale.js";
 import { createTransport } from "./transport.js";
 import { publishWatch, watchChanges, watchState } from "./watch-room.js";
@@ -98,7 +98,7 @@ function controls(title, siteLink, videos, recent, signal) {
     setOptions(provider, Array.from(unique.values(), video => [String(video.id), video.provider]), preferred && String(unique.get(preferred.provider).id));
     prev.disabled = guest() || episode.selectedIndex === 0;
     next.disabled = guest() || episode.selectedIndex === episodes.length - 1;
-    play.hidden = isKodik(selected());
+    play.hidden = supportsTransport(selected());
   }
 
   function selected() {
@@ -107,7 +107,7 @@ function controls(title, siteLink, videos, recent, signal) {
 
   function open({ reload = false, autoPlay = false, remotePosition } = {}) {
     const video = selected();
-    play.hidden = isKodik(video);
+    play.hidden = supportsTransport(video);
     if (!video || (!reload && current?.id === video.id)) return;
     if (video.episode !== positionEpisode) episodePosition = 0;
     if (remotePosition !== undefined) episodePosition = remotePosition;
@@ -134,17 +134,17 @@ function controls(title, siteLink, videos, recent, signal) {
     play.textContent = "Перезагрузить источник";
     if (watchState().role === "host") watchText.textContent = isKodik(video) ? "Вы ведущий комнаты." : "Для совместного просмотра выберите Kodik.";
     record(video);
-    const adapter = setupUpscale(frame, video.url, transport.reportGpu, playback.signal);
+    const adapter = isKodik(video) ? setupUpscale(frame, video.url, transport.reportGpu, playback.signal) : null;
     publish();
-    if (isKodik(video)) {
-      command = listenToKodik(frame, video, playback.signal, {
+    if (supportsTransport(video)) {
+      command = listenToPlayback(frame, video, playback.signal, {
         position: episodePosition,
         autoplay: autoPlay,
         skipEnabled: () => !guest() && transport.autoSkip.input.checked,
         playing: value => { playing = value; transport.setPlaying(value); publish(); },
         speed: value => { speed = value; transport.setSpeed(value); publish(); },
         volume: transport.setVolumeFromSource,
-        duration: value => { hasDuration = true; transport.setDuration(value, video.skips); adapter.sourceControls(providerMenu()); },
+        duration: value => { hasDuration = true; transport.setDuration(value, video.skips); adapter?.sourceControls(providerMenu()); },
         finishCredits: advance,
         updated: (seconds, force) => {
           episodePosition = seconds;
@@ -162,9 +162,9 @@ function controls(title, siteLink, videos, recent, signal) {
         },
       });
     }
-    transport.configure(isKodik(video), {
+    transport.configure(video, {
       ...adapter, command,
-      sourceControls: visible => { showProviderMenu = visible; adapter.sourceControls(providerMenu()); },
+      sourceControls: visible => { showProviderMenu = visible; adapter?.sourceControls(providerMenu()); },
     });
     transport.showPosition(episodePosition);
   }
@@ -219,7 +219,7 @@ function controls(title, siteLink, videos, recent, signal) {
     screen.replaceChildren(placeholder());
     play.textContent = "Открыть источник";
     status.textContent = "";
-    transport.configure(isKodik(selected()));
+    transport.configure(selected());
   }
 
   function syncRoom() {
@@ -275,7 +275,7 @@ function controls(title, siteLink, videos, recent, signal) {
     syncDubbing();
     syncProvider();
     if (current) open({ autoPlay: playing });
-    else transport.configure(isKodik(selected()));
+    else transport.configure(selected());
   }
 
   function step(direction) {
@@ -288,19 +288,19 @@ function controls(title, siteLink, videos, recent, signal) {
     preferredDub = dubbing.value;
     syncProvider();
     if (current) open({ autoPlay: playing });
-    else transport.configure(isKodik(selected()));
+    else transport.configure(selected());
   });
   provider.addEventListener("change", () => {
     preferredProvider = selected()?.provider;
-    play.hidden = isKodik(selected());
+    play.hidden = supportsTransport(selected());
     if (current) open({ autoPlay: playing });
-    else transport.configure(isKodik(selected()));
+    else transport.configure(selected());
   });
 
   syncDubbing();
   syncProvider();
   screen.append(placeholder());
-  transport.configure(isKodik(selected()));
+  transport.configure(selected());
   watchChanges(syncRoom, signal);
   setTimeout(() => { if (!signal.aborted) syncRoom(); }, 0);
 

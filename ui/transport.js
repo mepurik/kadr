@@ -1,4 +1,5 @@
 import { action, el } from "./view.js";
+import { isKodik, supportsTransport } from "./embedded-playback.js";
 import { miniWindowControls, windowMode } from "./mini-window.js";
 import { playerPreference, upscaleSelect } from "./personalization.js";
 import { skipAt, skipRanges } from "./skip-ranges.js";
@@ -38,12 +39,13 @@ export function createTransport(screen, start, signal) {
   const engine = el("p", { class: "transport-engine", role: "status", hidden: true });
   const preset = upscaleSelect(mode => setUpscale?.(mode));
   const sourceControls = el("input", { type: "checkbox" });
+  const presetLabel = el("label", {}, "Anime4K", preset);
+  const sourceLabel = el("label", { class: "setting-toggle" }, sourceControls, "Показывать меню источника");
   sourceControls.addEventListener("change", () => setSourceControls?.(sourceControls.checked));
   const menu = el("details", { class: "transport-menu" },
     el("summary", {}, "Настройки плеера"),
     el("div", { class: "transport-popover" },
-      autoSkip.label, autoNext.label, el("label", {}, "Anime4K", preset),
-      el("label", { class: "setting-toggle" }, sourceControls, "Показывать меню источника")));
+      autoSkip.label, autoNext.label, presetLabel, sourceLabel));
   const timelineRow = el("div", { class: "transport-timeline" }, marks, timeline);
   const controls = el("div", { class: "transport" },
     timelineRow, el("div", { class: "transport-row" },
@@ -168,7 +170,10 @@ export function createTransport(screen, start, signal) {
 
   return {
     shell, autoSkip, autoNext,
-    configure(supported, adapter) {
+    configure(video, adapter) {
+      const supported = supportsTransport(video);
+      const kodik = isKodik(video);
+      rate.hidden = presetLabel.hidden = sourceLabel.hidden = !kodik;
       controls.hidden = !supported;
       shell.classList.toggle("player-shell--embedded", !supported);
       send = adapter?.command;
