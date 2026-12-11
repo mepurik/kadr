@@ -8,7 +8,8 @@ use tao::{
     dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     window::{Fullscreen, ResizeDirection, Window},
 };
-use wry::WebView;
+use webview2_com::ContainsFullScreenElementChangedEventHandler;
+use wry::{WebView, WebViewExtWindows};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(12);
 const NORMAL_MIN: LogicalSize<u32> = LogicalSize::new(480, 540);
@@ -22,6 +23,8 @@ pub enum Command {
         layout: Option<Layout>,
     },
     Fullscreen,
+    #[serde(skip)]
+    WebFullscreen(bool),
     Normal,
     Controls,
     Drag,
@@ -108,6 +111,7 @@ pub struct MiniPlayer {
     hotkeys: Option<Hotkeys>,
     next_poll: Option<Instant>,
     native_fullscreen: bool,
+    web_fullscreen: bool,
     fullscreen_pending: bool,
     locked: bool,
 }
@@ -119,7 +123,9 @@ impl MiniPlayer {
 
     pub fn command(&mut self, command: Command, window: &Window, view: &WebView) {
         match command {
+            Command::WebFullscreen(active) => self.web_fullscreen(active, window),
             Command::Enter { bindings, layout } if self.hotkeys.is_none() => {
+                self.web_fullscreen(false, window);
                 if self.native_fullscreen {
                     window.set_fullscreen(None);
                 } else {
@@ -187,6 +193,15 @@ impl MiniPlayer {
         }
     }
 
+    fn web_fullscreen(&mut self, active: bool, window: &Window) {
+        if active && !self.web_fullscreen && !self.native_fullscreen && self.hotkeys.is_none() {
+            window.set_fullscreen(Some(Fullscreen::Borderless(window.current_monitor())));
+            self.web_fullscreen = true;
+        } else if !active && std::mem::take(&mut self.web_fullscreen) {
+            window.set_fullscreen(None);
+        }
+    }
+
     pub fn poll(&mut self, window: &Window, view: &WebView) {
         let now = Instant::now();
         if self.next_poll.is_none_or(|deadline| now < deadline) {
@@ -237,5 +252,29 @@ impl MiniPlayer {
         let _ = view.evaluate_script(&format!(
             "window.dispatchEvent(new CustomEvent('kadr-mini-state', {{detail: {state}}}))"
         ));
+    }
+}
+
+pub fn install_web_fullscreen(
+    view: &WebView,
+    desktop: tao::event_loop::EventLoopProxy<Command>,
+) -> windows_core::Result<()> {
+    // Registration and the event callback run on the WebView2 UI thread.
+    unsafe {
+        view.controller()
+            .CoreWebView2()?
+            .add_ContainsFullScreenElementChanged(
+                &ContainsFullScreenElementChangedEventHandler::create(Box::new(
+                    move |sender, _| {
+                        if let Some(sender) = sender {
+                            let mut active = Default::default();
+                            sender.ContainsFullScreenElement(&mut active)?;
+                            let _ = desktop.send_event(Command::WebFullscreen(active.as_bool()));
+                        }
+                        Ok(())
+                    },
+                )),
+                &mut 0,
+            )
     }
 }

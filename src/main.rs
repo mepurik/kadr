@@ -27,6 +27,7 @@ const GPU_BRIDGE: &str = concat!(
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoopBuilder::<mini_player::Command>::with_user_event().build();
     let desktop = events.create_proxy();
+    let fullscreen_events = desktop.clone();
     let icon = Icon::from_resource(101, None)?;
     let window = WindowBuilder::new()
         .with_window_icon(Some(icon.clone()))
@@ -85,6 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_url("kadr://localhost/")
         .build(&window)?;
     ad_filter::install(&view)?;
+    mini_player::install_web_fullscreen(&view, fullscreen_events)?;
 
     let mut mini = mini_player::MiniPlayer::default();
     events.run(move |event, _, control| {
