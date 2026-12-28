@@ -26,6 +26,56 @@ impl Yummy {
         })
     }
 
+    pub async fn lookup(&self, ids: &str) -> Result<Vec<Title>, String> {
+        if ids.len() > 500
+            || ids.split(',').count() > 50
+            || !ids
+                .split(',')
+                .all(|s| s.parse::<u32>().is_ok_and(|n| n > 0))
+        {
+            return Err("Неизвестный список тайтлов.".into());
+        }
+        let rows: Vec<RemoteTitle> = self
+            .get("/api/anime", &[("ids", ids), ("limit", "50")])
+            .await?;
+        Ok(rows.iter().map(|t| self.title(t)).collect())
+    }
+
+    pub async fn collection(
+        &self,
+        page: u32,
+        collection: &str,
+        genre: Option<u32>,
+    ) -> Result<Page, String> {
+        let offset = ((page - 1) * 40).to_string();
+        let mut args = vec![
+            ("offset", offset.as_str()),
+            ("limit", "41"),
+            ("sort_forward", "0"),
+        ];
+        match collection {
+            "ongoing" => args.push(("status", "1")),
+            "soon" => args.push(("status", "2")),
+            "new" => {
+                args.push(("status", "1"));
+                args.push(("sort", "year"));
+            }
+            _ => {}
+        }
+        if collection != "new" {
+            args.push(("sort", "views"));
+        }
+        let genre = genre.map(|id| id.to_string());
+        if let Some(id) = &genre {
+            args.push(("genres", id));
+        }
+        let rows: Vec<RemoteTitle> = self.get("/api/anime", &args).await?;
+        Ok(Page {
+            next: rows.len() > 40,
+            titles: rows.iter().take(40).map(|t| self.title(t)).collect(),
+        })
+    }
+
     pub async fn catalog(&self, page: u32, genre: Option<&str>) -> Result<Page, String> {
         let path = genre.map_or_else(
             || "/catalog".into(),
@@ -63,6 +113,12 @@ impl Yummy {
 
                 Some(Title {
                     slug: slug.into(),
+                    shiki: None,
+                    video_id: None,
+                    tags: vec![],
+                    votes: 0,
+                    state: None,
+                    season: None,
                     name: node_text(link),
                     poster: card
                         .select(&poster)
@@ -115,6 +171,7 @@ impl Yummy {
             .into_iter()
             .filter(|g| valid_slug(&g.href))
             .map(|g| Genre {
+                id: Some(g.value),
                 slug: g.href,
                 name: g.title,
             })
@@ -126,6 +183,7 @@ impl Yummy {
         Ok(response
             .into_iter()
             .map(|entry| Scheduled {
+                previous: entry.episodes.as_ref().and_then(|e| e.prev_date),
                 aired: entry.episodes.as_ref().and_then(|e| e.aired),
                 next_date: entry
                     .episodes
@@ -153,6 +211,11 @@ impl Yummy {
             id,
             description: entry.description.unwrap_or_default(),
             status: entry.anime_status.map(|s| s.title),
+            frames: entry
+                .random_screenshots
+                .iter()
+                .filter_map(|s| self.https(&s.sizes.full))
+                .collect(),
             background: entry
                 .random_screenshots
                 .into_iter()
@@ -162,6 +225,7 @@ impl Yummy {
                 .into_iter()
                 .filter(|g| valid_slug(&g.alias))
                 .map(|g| Genre {
+                    id: g.id,
                     slug: g.alias,
                     name: g.title,
                 })
@@ -222,6 +286,19 @@ impl Yummy {
     fn title(&self, title: &RemoteTitle) -> Title {
         Title {
             slug: title.anime_url.clone(),
+            shiki: title
+                .remote_ids
+                .as_ref()
+                .and_then(|ids| ids.shikimori_id)
+                .filter(|id| *id > 0),
+            video_id: title.anime_id,
+            season: title.season,
+            tags: title.genres.iter().map(|g| g.title.clone()).collect(),
+            votes: match &title.rating {
+                Some(RemoteRating::Average { counters, .. }) => *counters,
+                _ => 0,
+            },
+            state: title.anime_status.as_ref().and_then(|s| s.alias.clone()),
             name: title.title.clone(),
             poster: title.poster.as_ref().and_then(|p| {
                 [&p.medium, &p.big, &p.fullsize]
@@ -236,7 +313,11 @@ impl Yummy {
                 .as_ref()
                 .map(|r| match r {
                     RemoteRating::Number(number) => *number,
-                    RemoteRating::Average { average } => *average,
+                    RemoteRating::Average {
+                        average,
+                        shikimori_rating,
+                        ..
+                    } => shikimori_rating.filter(|v| *v > 0.0).unwrap_or(*average),
                 })
                 .filter(|r| *r > 0.0),
         }
@@ -283,7 +364,13 @@ struct Envelope<T> {
 }
 
 #[derive(Deserialize)]
+struct RemoteIds {
+    shikimori_id: Option<u64>,
+}
+#[derive(Deserialize)]
 struct RemoteTitle {
+    remote_ids: Option<RemoteIds>,
+    season: Option<u8>,
     anime_id: Option<u64>,
     anime_url: String,
     title: String,
@@ -319,16 +406,24 @@ struct RemoteKind {
 #[serde(untagged)]
 enum RemoteRating {
     Number(f64),
-    Average { average: f64 },
+    Average {
+        average: f64,
+        #[serde(default)]
+        counters: u64,
+        #[serde(default)]
+        shikimori_rating: Option<f64>,
+    },
 }
 
 #[derive(Deserialize)]
 struct RemoteStatus {
+    alias: Option<String>,
     title: String,
 }
 
 #[derive(Deserialize)]
 struct RemoteEpisodes {
+    prev_date: Option<i64>,
     count: Option<u32>,
     aired: Option<u32>,
     next_date: Option<i64>,
@@ -336,6 +431,7 @@ struct RemoteEpisodes {
 
 #[derive(Deserialize)]
 struct RemoteGenre {
+    id: Option<u32>,
     title: String,
     alias: String,
 }
@@ -347,6 +443,7 @@ struct RemoteGenres {
 
 #[derive(Deserialize)]
 struct GenreEntry {
+    value: u32,
     title: String,
     href: String,
 }

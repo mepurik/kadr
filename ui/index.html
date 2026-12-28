@@ -6,12 +6,14 @@
   <title>Кадр — аниме-плеер</title>
   <link rel="icon" type="image/svg+xml" href="/kadr-logo.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/cinema.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#catalog"><svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="/kadr-logo.svg#mark"/></svg>Кадр</a>
+    <button id="fold" aria-label="Свернуть меню">☰</button><a class="brand" href="#home"><svg class="brand-icon" viewBox="0 0 64 64" aria-hidden="true"><use href="/kadr-logo.svg#mark"/></svg>Кадр</a>
     <nav aria-label="Разделы">
+      <a data-nav="home" href="#home">Главная</a>
       <a data-nav="catalog" href="#catalog">Каталог</a>
       <a data-nav="schedule" href="#schedule">Расписание</a>
       <a data-nav="saved" href="#saved">Закладки</a>
@@ -25,10 +27,11 @@
       <button type="submit" class="search-button" aria-label="Найти"></button>
       <div id="search-options" role="listbox" aria-label="Подсказки поиска" hidden></div>
     </form>
+    <div class="caption"><button data-window="minimize" title="Свернуть">─</button><button data-window="maximize" title="Развернуть или восстановить">□</button><button data-window="close" title="Закрыть">×</button></div>
   </header>
   <main id="main" tabindex="-1" aria-busy="true">
-    <p class="notice" role="status">Загружаем каталог…</p>
+    <p class="notice" role="status">Загружаем подборки…</p>
   </main>
-  <footer class="footer"><span>Кадр</span><span>Данные каталога · YummyAnime</span></footer>
+  <footer class="footer"><span>Кадр</span><span>Shikimori и YummyAnime</span></footer>
 </body>
 </html>

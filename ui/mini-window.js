@@ -19,7 +19,7 @@ export async function leavePlayerWindow() {
   if (windowMode() !== "normal") await miniCommand("normal");
 }
 
-async function miniCommand(action, extra = {}) {
+export async function miniCommand(action, extra = {}) {
   const response = await fetch("/api/mini-player", {
     method: "POST",
     headers: { "content-type": "application/json" },

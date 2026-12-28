@@ -46,7 +46,10 @@ export function poster(title, showScore = false, lazy = true) {
     ? el("span", { class: "score", "aria-label": "Оценка " + title.rating.toFixed(1) }, title.rating.toFixed(1))
     : null;
   const image = title.poster ? el("img", { src: title.poster, alt: "", loading: lazy ? "lazy" : "eager", decoding: "async" }) : null;
-  if (image) image.addEventListener("error", () => image.remove(), { once: true });
+  if (image) image.addEventListener("error", () => {
+    if (title.fallback && title.fallback !== image.src) image.src = title.fallback;
+    else image.remove();
+  });
   return el("span", { class: "poster" }, image, score);
 }
 
@@ -64,14 +67,19 @@ function cardTitle(name) {
   return name;
 }
 
+export function credit(title) {
+  return title.source ? el("a",{class:"credit",href:title.source,target:"_blank",rel:"noopener noreferrer",title:"Открыть на Шикимори"},"Шикимори ↗") : null;
+}
+
 export function grid(entries) {
   return el("div", { class: "grid" }, ...entries.map(title => {
     const name = cardTitle(title.name);
     const shortened = name !== title.name;
-    return el("a", { class: "tile", href: titleRoute(title), title: title.name },
+    return el("div",{class:"card"},el("a", { class: "tile", href: titleRoute(title)+(title.episode?"&play=1":""), title: title.name },
       poster(title, true),
+      title.duration && title.position ? el("progress",{value:title.position,max:title.duration}) : null,
       el("span", { class: "tile-name", "aria-hidden": shortened ? "true" : null }, name),
       shortened ? el("span", { class: "sr-only" }, title.name) : null,
-      el("span", { class: "tile-meta" }, title.note || [title.kind, title.year].filter(Boolean).join(" · ")));
+      el("span", { class: "tile-meta" }, title.note || [title.kind, title.year].filter(Boolean).join(" · "))),credit(title));
   }));
 }

@@ -4,6 +4,7 @@ mod ad_filter;
 mod catalog;
 mod mini_player;
 mod protocol;
+mod shikimori;
 mod update;
 mod watch;
 mod yummy;
@@ -32,7 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = WindowBuilder::new()
         .with_window_icon(Some(icon.clone()))
         .with_taskbar_icon(Some(icon))
-        .with_title("Кадр  /  YummyAnime")
+        .with_title("Кадр")
+        .with_decorations(false)
         .with_inner_size(LogicalSize::new(1360, 900))
         .with_min_inner_size(LogicalSize::new(480, 540))
         .build(&events)?;
@@ -70,11 +72,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .with_new_window_req_handler(|link, _| {
             if let Ok(url) = url::Url::parse(&link)
-                && url.origin().ascii_serialization() == yummy::ORIGIN
-                && url
-                    .path()
-                    .strip_prefix("/catalog/item/")
-                    .is_some_and(yummy::valid_slug)
+                && url.username().is_empty()
+                && url.password().is_none()
+                && ((url.origin().ascii_serialization() == yummy::ORIGIN
+                    && url
+                        .path()
+                        .strip_prefix("/catalog/item/")
+                        .is_some_and(yummy::valid_slug))
+                    || (url.origin().ascii_serialization() == "https://shikimori.io"
+                        && url
+                            .path()
+                            .strip_prefix("/animes/")
+                            .is_some_and(yummy::valid_slug)))
             {
                 std::process::Command::new("explorer.exe")
                     .arg(url.as_str())
@@ -92,6 +101,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     events.run(move |event, _, control| {
         let _keep_alive = (&window, &view, &profile, &runtime);
         match event {
+            Event::UserEvent(mini_player::Command::Close) => {
+                *control = ControlFlow::Exit;
+                return;
+            }
             Event::UserEvent(command) => mini.command(command, &window, &view),
             Event::NewEvents(_) => mini.poll(&window, &view),
             Event::WindowEvent {

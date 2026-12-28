@@ -1,4 +1,4 @@
-import { api, el, grid, link, notice, route, titleRoute } from "./view.js";
+import { api, el, grid, link, notice, route } from "./view.js";
 import { library } from "./library.js";
 import { leavePlayerWindow } from "./mini-window.js";
 import { showTitle } from "./title.js";
@@ -7,12 +7,19 @@ import { startUpdates } from "./updates.js";
 import { showWatch } from "./watch-room.js";
 import { showSettings, startTheme } from "./personalization.js";
 
+import { setupCinema } from "./cinema.js";
+import { home, collection } from "./discovery.js";
+import { enrich, scheduleCards } from "./metadata.js";
+import { filtered } from "./filters.js";
+
+setupCinema();
 const main = document.querySelector("#main");
 const search = document.querySelector("#search");
 let active;
 let backTo = "#catalog";
 let visibleBrowse;
 let savedBrowse;
+window.addEventListener("kadr-filter-change",()=>{savedBrowse=undefined;});
 
 history.scrollRestoration = "manual";
 setupSearch(search);
@@ -27,7 +34,7 @@ async function render() {
   const controller = new AbortController();
   active = controller;
   const { signal } = controller;
-  const hash = location.hash || "#catalog";
+  const hash = location.hash || "#home";
   const [name, rawQuery] = hash.slice(1).split("?");
   if (name !== "title") void leavePlayerWindow().catch(() => {});
   const params = new URLSearchParams(rawQuery);
@@ -44,7 +51,7 @@ async function render() {
     backTo = hash;
     const previous = savedBrowse;
     savedBrowse = undefined;
-    if (previous?.hash === hash) {
+    if (previous?.hash === hash && name !== "home") {
       main.replaceChildren(...previous.nodes);
       main.setAttribute("aria-busy", "false");
       main.focus({ preventScroll: true });
@@ -62,6 +69,9 @@ async function render() {
 
   try {
     switch (name) {
+      case "home":
+        await home(main,signal);
+        break;
       case "title":
         await showTitle(main, params.get("id") || "", signal, backTo, render);
         break;
@@ -94,12 +104,27 @@ async function browse(name, params, page, signal) {
   const genre = params.get("genre") || "";
   const values = searching ? { q } : { genre };
   const path = searching ? "search" : "catalog";
+  const trail = (params.get("prev")||"").split(",").map(Number).filter(n=>Number.isInteger(n) && n>0 && n<page).slice(-80);
   const opts = new URLSearchParams({ ...values, page });
-  const resultPromise = api(path + "?" + opts, signal);
-  const genrePromise = searching ? Promise.resolve([]) : api("genres", signal).catch(() => []);
-  const [result, genres] = await Promise.all([resultPromise, genrePromise]);
+  const genres = searching ? [] : await api("genres",signal).catch(()=>[]);
+  const id = genres.find(g=>g.slug===genre)?.id;
+  let result;
+  if (searching || (genre && !id)) {
+    result = await api(path+"?"+opts,signal);
+    await enrich(result.titles);
+    result.titles = await filtered(result.titles,signal);
+  } else {
+    result = await collection("popular", signal, page, id);
+  }
   if (signal.aborted) return;
 
+  let endPage=page;
+  while (!searching && (!genre || id) && result.next && result.titles.length<16 && endPage<Math.min(2000,page+3)) {
+    const more=await collection("popular",signal,++endPage,id);
+    if(signal.aborted)return;
+    result.titles.push(...more.titles);
+    result.next=more.next;
+  }
   const filter = el("select", {}, el("option", { value: "" }, "Все жанры"),
     ...genres.map(genre => el("option", { value: genre.slug }, genre.name)));
   filter.value = genre;
@@ -110,45 +135,20 @@ async function browse(name, params, page, signal) {
     genres.length ? el("label", {}, "Жанр", filter) : null);
 
   const pages = el("nav", { class: "pager", "aria-label": "Страницы" },
-    page > 1 ? link("‹ Назад", route(path, { ...values, page: page - 1 })) : null,
-    el("span", { "aria-current": "page" }, "Страница " + page),
-    result.next ? link("Далее ›", route(path, { ...values, page: page + 1 })) : null);
-  const featured = el("div");
-  main.replaceChildren(featured, heading,
-    result.titles.length ? grid(result.titles) : notice(searching ? "По запросу «" + q + "» ничего не найдено." : "На этой странице пока нет тайтлов."),
-    page > 1 || result.next ? pages : null);
-  if (!searching && !genre && page === 1) feature(featured, signal);
+    page > 1 ? link("‹ Назад", route(path, { ...values, page: trail.at(-1) || page-1, prev:trail.slice(0,-1).join(",") })) : null,
+    el("span", { "aria-current": "page" }, endPage===page ? "Страница " + page : "Страницы "+page+"–"+endPage),
+    result.next ? link("Далее ›", route(path, { ...values, page: endPage + 1, prev:trail.length || endPage!==page ? [...trail,page].join(",") : "" })) : null);
+  main.replaceChildren(heading,
+    result.titles.length ? grid(result.titles) : notice(searching ? "Нет совпадений с учётом фильтров." : "На этой странице нет тайтлов с такими фильтрами."),
+    page > 1 || result.next ? pages : el("div"));
   return true;
-}
-
-async function feature(target, signal) {
-  try {
-    const schedule = await api("schedule", signal);
-    const entry = schedule.find(item => item.aired >= 3 && item.next_date > Date.now() / 1000 && item.title.poster);
-    if (!entry || signal.aborted) return;
-    const details = await api("title/" + encodeURIComponent(entry.title.slug), signal).catch(() => null);
-    if (signal.aborted) return;
-    const art = el("img", { class: "feature-art", src: details?.background || entry.title.poster, alt: "" });
-    art.addEventListener("error", () => {
-      if (art.getAttribute("src") !== entry.title.poster) art.src = entry.title.poster;
-      else art.remove();
-    });
-    const text = details?.description || "";
-    const synopsis = text.length > 174 ? text.slice(0, 171).replace(/\s+\S*$/, "") + "…" : text;
-    target.replaceChildren(el("section", { class: "feature", "aria-labelledby": "feature-title" }, art,
-      el("div", { class: "feature-copy" },
-        el("span", { class: "feature-tag" }, "Сейчас выходит"),
-        el("h2", { id: "feature-title" }, entry.title.name),
-        synopsis ? el("p", {}, synopsis) : null,
-        link("Открыть тайтл", titleRoute(entry.title), "button primary"))));
-  } catch {
-    // The catalog remains usable when the optional schedule is unavailable.
-  }
 }
 
 async function schedule(signal) {
   const entries = await api("schedule", signal);
   if (signal.aborted) return;
+  await scheduleCards(entries.filter(e=>e.next_date>Date.now()/1000).sort((a,b)=>a.next_date-b.next_date).slice(0,50),signal);
+  if(signal.aborted)return;
   const dates = new Map();
   const format = new Intl.DateTimeFormat("ru", { day: "numeric", month: "long", weekday: "long" });
   entries.filter(item => item.next_date)
@@ -162,7 +162,7 @@ async function schedule(signal) {
       });
     });
   main.replaceChildren(el("div", { class: "section-head" }, el("h1", {}, "Расписание")),
-    dates.size ? null : notice("Дат выхода пока нет."),
+    dates.size ? el("div") : notice("Дат выхода пока нет."),
     ...Array.from(dates, ([date, titles]) => el("section", { class: "day" }, el("h2", {}, date), grid(titles))));
 }
 

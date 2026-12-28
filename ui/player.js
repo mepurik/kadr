@@ -18,7 +18,7 @@ export function player(details, siteLink, savedHistory, signal) {
       const videos = await api("videos/" + details.id, signal);
       if (signal.aborted) return;
       content.replaceChildren(videos.length
-        ? controls(details.title, siteLink, videos, savedHistory, signal)
+        ? controls(details.title, siteLink, videos, savedHistory, signal, details.frames)
         : el("div", { class: "notice", role: "status" }, el("p", {}, "Доступных серий пока нет."), siteLink()));
     } catch (error) {
       if (!signal.aborted) content.replaceChildren(notice(error.message, load), siteLink());
@@ -29,7 +29,7 @@ export function player(details, siteLink, savedHistory, signal) {
   return section;
 }
 
-function controls(title, siteLink, videos, recent, signal) {
+function controls(title, siteLink, videos, recent, signal, frames) {
   const byEpisode = new Map();
   for (const video of videos) {
     if (!byEpisode.has(video.episode)) byEpisode.set(video.episode, []);
@@ -48,6 +48,7 @@ function controls(title, siteLink, videos, recent, signal) {
   let playing = false;
   let showProviderMenu = false;
   let hasDuration = false;
+  let duration = 0;
   let speed = 1;
   let remoteVideo;
   let lastCorrection = 0;
@@ -114,6 +115,7 @@ function controls(title, siteLink, videos, recent, signal) {
     positionEpisode = video.episode;
     playing = false;
     hasDuration = false;
+    duration = 0;
     speed = 1;
     command = undefined;
     lastCorrection = Date.now();
@@ -144,7 +146,7 @@ function controls(title, siteLink, videos, recent, signal) {
         playing: value => { playing = value; transport.setPlaying(value); publish(); },
         speed: value => { speed = value; transport.setSpeed(value); publish(); },
         volume: transport.setVolumeFromSource,
-        duration: value => { hasDuration = true; transport.setDuration(value, video.skips); adapter?.sourceControls(providerMenu()); },
+        duration: value => { hasDuration = true; duration=value; transport.setDuration(value, video.skips); adapter?.sourceControls(providerMenu()); },
         finishCredits: advance,
         updated: (seconds, force) => {
           episodePosition = seconds;
@@ -186,7 +188,7 @@ function controls(title, siteLink, videos, recent, signal) {
     if (!trackHistory) return;
     try {
       save("history", { ...title, episode: video.episode, dubbing: video.dubbing,
-        provider: video.provider, position: episodePosition });
+        provider: video.provider, duration, position: episodePosition });
       lastSaved = Date.now();
       clear.hidden = false;
     } catch {
@@ -251,6 +253,7 @@ function controls(title, siteLink, videos, recent, signal) {
     if (remoteVideo !== video.id) {
       remoteVideo = video.id;
       episode.value = video.episode;
+      updateStrip();
       preferredDub = video.dubbing;
       preferredProvider = video.provider;
       syncDubbing();
@@ -272,6 +275,7 @@ function controls(title, siteLink, videos, recent, signal) {
   }
 
   function changeEpisode() {
+    updateStrip();
     syncDubbing();
     syncProvider();
     if (current) open({ autoPlay: playing });
@@ -304,6 +308,25 @@ function controls(title, siteLink, videos, recent, signal) {
   watchChanges(syncRoom, signal);
   setTimeout(() => { if (!signal.aborted) syncRoom(); }, 0);
 
+  const strip = el("div",{class:"episode-strip","aria-label":"Серии"});
+  function updateStrip() {
+    const start=Math.max(0,episode.selectedIndex-5);
+    strip.replaceChildren(...episodes.slice(start,start+18).map((number,i)=>{
+      const button=action("Серия "+number,()=>{
+        if(guest())return;
+        episode.value=number;
+        changeEpisode();
+      },"episode-card");
+      if(number===episode.value)button.setAttribute("aria-current","true");
+      const frame=frames[start+i];
+      if(frame)button.prepend(el("img",{src:frame,loading:"lazy",alt:"",title:"Иллюстрация из тайтла, может быть из другой серии"}));
+      return button;
+    }));
+    const active=strip.querySelector("[aria-current]");
+    if(active)strip.scrollLeft=active.offsetLeft-strip.offsetLeft-strip.clientWidth/2+active.clientWidth/2;
+  }
+  updateStrip();
+  if(new URLSearchParams(location.hash.split("?")[1]).get("play")==="1" && !guest())open({autoPlay:true});
   return el("div", {}, watchBanner,
     el("div", { class: "player-tools" },
       el("label", {}, "Серия", episode),
@@ -311,6 +334,7 @@ function controls(title, siteLink, videos, recent, signal) {
       el("label", {}, "Плеер", provider),
       play),
     transport.shell,
+    strip,
     el("div", { class: "player-bottom" }, el("div", { class: "actions" }, prev, next), status, siteLink()),
     el("div", { class: "actions player-history" }, clear));
 }

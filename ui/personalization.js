@@ -72,6 +72,8 @@ export function upscaleSelect(selected) {
   return preset;
 }
 
+import { filterPanel } from "./filters.js";
+
 export function showSettings(main, signal) {
   const skip = playerPreference("skips", "Автопропуск опенинга и эндинга");
   main.replaceChildren(
@@ -79,6 +81,7 @@ export function showSettings(main, signal) {
     el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme)),
     el("section", { class: "settings-block" }, el("h2", {}, "Воспроизведение"),
       skip.label, el("p", { class: "muted" }, "Работает в Kodik и CVH, если у серии есть таймкоды.")),
+    filterPanel(),
     miniBindingsPanel(),
     updatePanel(signal),
     el("section", { class: "settings-block" }, el("h2", {}, "Улучшение изображения"),

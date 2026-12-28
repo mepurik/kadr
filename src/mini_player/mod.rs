@@ -27,6 +27,9 @@ pub enum Command {
     WebFullscreen(bool),
     Normal,
     Controls,
+    Minimize,
+    Maximize,
+    Close,
     Drag,
     Resize,
 }
@@ -166,7 +169,7 @@ impl MiniPlayer {
                     self.leave_mini(window)
                 };
                 if let Some(original) = self.placement.take() {
-                    window.set_decorations(true);
+                    window.set_decorations(false);
                     window.set_maximized(false);
                     window.set_inner_size(original.size);
                     if let Some(position) = original.position {
@@ -183,10 +186,14 @@ impl MiniPlayer {
                     self.state(view, "mini", None);
                 }
             }
-            Command::Drag if self.hotkeys.is_some() && !self.locked => {
+            Command::Minimize => window.set_minimized(true),
+            Command::Maximize if self.placement.is_none() && !self.web_fullscreen => {
+                window.set_maximized(!window.is_maximized())
+            }
+            Command::Drag if !self.locked => {
                 let _ = window.drag_window();
             }
-            Command::Resize if self.hotkeys.is_some() && !self.locked => {
+            Command::Resize if !self.locked => {
                 let _ = window.drag_resize_window(ResizeDirection::SouthEast);
             }
             _ => {}

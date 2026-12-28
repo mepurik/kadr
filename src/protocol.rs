@@ -95,6 +95,51 @@ pub async fn serve(
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/updates.js"),
         ),
+        "/cinema.css" => asset(
+            "text/css; charset=utf-8",
+            include_bytes!("../ui/cinema.css"),
+        ),
+        "/cinema.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/cinema.js"),
+        ),
+        "/discovery.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/discovery.js"),
+        ),
+        "/filters.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/filters.js"),
+        ),
+        "/metadata.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/metadata.js"),
+        ),
+        "/shelf.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/shelf.js"),
+        ),
+        "/api/lookup" => data(
+            provider
+                .lookup(query.get("ids").map_or("", |s| s.as_ref()))
+                .await,
+        ),
+        "/api/shiki" => data(
+            crate::shikimori::titles(
+                query.get("ids").map_or("", |s| s.as_ref()),
+                query.contains_key("cast"),
+            )
+            .await,
+        ),
+        "/api/collection" => data(
+            provider
+                .collection(
+                    page,
+                    query.get("list").map_or("", |s| s.as_ref()),
+                    query.get("genre").and_then(|s| s.parse().ok()),
+                )
+                .await,
+        ),
         "/api/catalog" => {
             let genre = query
                 .get("genre")
