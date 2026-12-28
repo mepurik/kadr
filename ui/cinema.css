@@ -17,6 +17,15 @@ body.compact { --rail: 72px; }
 .caption button:last-child:hover { background:#bc2535; color:white; }
 .window-grip { position:fixed; z-index:7; right:0; bottom:0; width:14px; height:14px; cursor:nwse-resize; }
 main { max-width:1920px; width:100%; min-width:0; padding:26px var(--gutter) 54px; }
+main:has(> .ambient) { isolation:isolate; }
+.ambient {
+  position:fixed; inset:64px 0 0 var(--rail); z-index:-1;
+  width:calc(100% - var(--rail)); height:calc(100vh - 64px);
+  object-fit:cover; pointer-events:none; opacity:.17;
+  mask-image:linear-gradient(115deg, transparent, #0009 42%, black 92%);
+}
+.ambient:not([src]) { display:none; }
+:root[data-theme="red"] .ambient { opacity:.15; }
 .billboard,.film { position:relative; isolation:isolate; display:grid; overflow:hidden; background:var(--surface); border-radius:18px; }
 .billboard { align-items:center; min-height:clamp(345px,34vw,540px); padding:clamp(24px,4vw,70px); margin-bottom:34px; }
 .still { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 32%; z-index:-2; }

@@ -1,4 +1,4 @@
-import { api, el, grid, link, notice, route } from "./view.js";
+import { api, el, grid, link, notice, route, updateArtwork } from "./view.js";
 import { library } from "./library.js";
 import { leavePlayerWindow } from "./mini-window.js";
 import { showTitle } from "./title.js";
@@ -9,7 +9,7 @@ import { showSettings, startTheme } from "./personalization.js";
 
 import { setupCinema } from "./cinema.js";
 import { home, collection } from "./discovery.js";
-import { enrich, scheduleCards } from "./metadata.js";
+import { enrich, refreshPosters, scheduleCards } from "./metadata.js";
 import { filtered } from "./filters.js";
 
 setupCinema();
@@ -86,7 +86,7 @@ async function render() {
         break;
       case "saved":
       case "history":
-        showLibrary(name);
+        showLibrary(name, signal);
         break;
       default:
         if (await browse(name, params, page, signal)) visibleBrowse = hash;
@@ -166,7 +166,7 @@ async function schedule(signal) {
     ...Array.from(dates, ([date, titles]) => el("section", { class: "day" }, el("h2", {}, date), grid(titles))));
 }
 
-function showLibrary(name) {
+function showLibrary(name, signal) {
   const historyView = name === "history";
   const titles = library(name).map(title => ({
     ...title,
@@ -174,4 +174,25 @@ function showLibrary(name) {
   }));
   main.replaceChildren(el("div", { class: "section-head" }, el("h1", {}, historyView ? "История" : "Закладки")),
     titles.length ? grid(titles) : notice(historyView ? "Запущенные серии появятся здесь." : "Добавьте тайтл в закладки, чтобы вернуться к нему позже."));
+  if (!titles.length) return;
+  const cards = main.querySelector(".grid");
+  const observer = new IntersectionObserver(changes => {
+    const batch = [];
+    for (const {target, isIntersecting} of changes) {
+      if (!isIntersecting) continue;
+      observer.unobserve(target);
+      batch.push(target);
+    }
+    if (!batch.length) return;
+    const entries = batch.map(card => titles[card.dataset.index]);
+    void refreshPosters(entries, signal).then(() => {
+      if (signal.aborted) return;
+      batch.forEach((card, i) => updateArtwork(card, entries[i]));
+    });
+  }, {rootMargin:"200px"});
+  signal.addEventListener("abort", () => observer.disconnect(), {once:true});
+  Array.from(cards.children).forEach((card, i) => {
+    card.dataset.index = i;
+    observer.observe(card);
+  });
 }

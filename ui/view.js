@@ -71,6 +71,14 @@ export function credit(title) {
   return title.source ? el("a",{class:"credit",href:title.source,target:"_blank",rel:"noopener noreferrer",title:"Открыть на Шикимори"},"Шикимори ↗") : null;
 }
 
+export function updateArtwork(card, title) {
+  const current = card.querySelector(".poster");
+  if (title.poster && current.querySelector("img")?.src !== title.poster) {
+    current.replaceWith(poster(title, true));
+  }
+  if (title.source && !card.querySelector(".credit")) card.append(credit(title));
+}
+
 export function grid(entries) {
   return el("div", { class: "grid" }, ...entries.map(title => {
     const name = cardTitle(title.name);

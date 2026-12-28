@@ -301,7 +301,7 @@ impl Yummy {
             state: title.anime_status.as_ref().and_then(|s| s.alias.clone()),
             name: title.title.clone(),
             poster: title.poster.as_ref().and_then(|p| {
-                [&p.medium, &p.big, &p.fullsize]
+                [&p.big, &p.fullsize, &p.medium]
                     .into_iter()
                     .flatten()
                     .find_map(|src| self.https(src))

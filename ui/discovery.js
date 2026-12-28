@@ -1,6 +1,6 @@
-import { action, api, credit, el, link, notice, titleRoute } from "./view.js";
+import { action, api, credit, el, link, notice, titleRoute, updateArtwork } from "./view.js";
 import { library } from "./library.js";
-import { detailsFor, enrich, scheduleCards } from "./metadata.js";
+import { backdrop, detailsFor, enrich, refreshPosters, scheduleCards } from "./metadata.js";
 import { filtered, preferences } from "./filters.js";
 import { shelf } from "./shelf.js";
 
@@ -32,7 +32,11 @@ class Billboard extends HTMLElement {
     if (!this.slides.has(index)) this.slides.set(index,detailsFor(title.slug,signal).catch(()=>null));
     const details=await this.slides.get(index);
     if(signal.aborted || this.index!==index) return;
-    const image=el("img",{class:"still",alt:"",src:details?.frames?.[1] || details?.background || title.poster});
+    const src = backdrop(title.slug, details?.frames, details?.background || title.poster);
+    const image = el("img", {class:"still", alt:"", src});
+    image.onload = () => {
+      if (!signal.aborted && this.firstChild === image) this.ambient.src = image.src;
+    };
     image.onerror=()=>{image.onerror=null;image.src=title.fallback || title.poster;};
     const nav=el("div",{class:"dots"},...this.items.map((t,i)=>{
       const dot=action("",()=>this.show(i),"dot");
@@ -63,8 +67,8 @@ class Billboard extends HTMLElement {
 }
 customElements.define("kadr-billboard",Billboard);
 
-function recentShelf() {
-  const history=library("history").slice(0,14).map(t=>({...t,note:"Серия "+t.episode+" · "+Math.floor((t.position||0)/60)+" мин"}));
+function recentShelf(entries) {
+  const history=entries.map(t=>({...t,note:"Серия "+t.episode+" · "+Math.floor((t.position||0)/60)+" мин"}));
   return shelf("Продолжить просмотр",history);
 }
 
@@ -76,15 +80,9 @@ async function latest(signal) {
   return filtered(titles,signal);
 }
 
-async function suggestions(rows,signal) {
-  const watched=library("history");
+function suggestions(rows, watched) {
   const skip=new Set(watched.map(t=>t.slug));
   const seeds=watched.slice(0,12);
-  for(const entry of seeds.filter(t=>!t.tags?.length).slice(0,3)){
-    if(signal.aborted)return [];
-    const detail=await api("title/"+encodeURIComponent(entry.slug),signal).catch(()=>null);
-    if(detail)entry.tags=detail.title.tags;
-  }
   const interests=seeds.flatMap(t=>t.tags || []);
   const weight=t=>interests.filter(tag=>t.tags.includes(tag)).length;
   return rows.filter(t=>!skip.has(t.slug) && weight(t)>0).sort((a,b)=>weight(b)-weight(a)).slice(0,12);
@@ -92,12 +90,19 @@ async function suggestions(rows,signal) {
 
 export async function home(main,signal) {
   const top=el("div"), lower=el("div");
-  const recent=recentShelf();
-  main.replaceChildren(top,recent || el("div"),lower);
+  const entries = library("history").slice(0,14);
+  const recent = el("div", {}, recentShelf(entries));
+  const ambient = el("img", {class:"ambient", alt:""});
+  main.replaceChildren(ambient, top, recent, lower);
   top.append(notice("Загружаем подборки…"));
   const rows=(await collection("ongoing",signal)).titles;
   if(signal.aborted)return;
   const banner=el("kadr-billboard");
+  banner.ambient = ambient;
+  const refreshed = refreshPosters(entries,signal).then(() => {
+    if (signal.aborted) return;
+    recent.querySelectorAll(".card").forEach((card, i) => updateArtwork(card, entries[i]));
+  });
   banner.items=rows.filter(t=>t.poster).slice(0,5);
   top.replaceChildren(...(banner.items.length?[banner]:[]));
   const trends=shelf("В тренде",rows.slice(0,16));
@@ -107,8 +112,10 @@ export async function home(main,signal) {
     ["Новинки сезона",()=>collection("new",signal).then(r=>r.titles.filter(t=>t.year===new Date().getFullYear() && t.season===Math.floor(new Date().getMonth()/3)+1))],
     ["Недавно вышедшие серии",()=>latest(signal)],
     ["По вашей истории",async()=>{
-      if(!library("history").length)return [];
-      return suggestions((await collection("popular",signal)).titles,signal);
+      if (!entries.length) return [];
+      await refreshed;
+      if (signal.aborted) return [];
+      return suggestions((await collection("popular",signal)).titles, entries);
     }],
     ["Ожидаемые релизы",async()=>f.soon||f.playable?[]:(await collection("soon",signal)).titles]
   ];

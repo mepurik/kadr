@@ -1,6 +1,6 @@
 import { action, api, credit, el, link, notice, poster, route } from "./view.js";
 import { library, save } from "./library.js";
-import { detailsFor } from "./metadata.js";
+import { backdrop, detailsFor } from "./metadata.js";
 import { collection } from "./discovery.js";
 import { shelf } from "./shelf.js";
 import { player } from "./player.js";
@@ -16,6 +16,7 @@ export async function showTitle(main, slug, signal, backTo, retry) {
   if (signal.aborted) return;
 
   const title = details.title;
+  details.background = backdrop(slug, details.frames, details.background);
   const recent = library("history").find(entry => entry.slug === title.slug);
   const playerPanel = player(details, siteLink, recent, signal);
   const jump = action(recent ? "Продолжить с серии " + recent.episode : "Смотреть", () => {

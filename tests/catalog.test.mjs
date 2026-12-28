@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { accepts } from "../ui/filters.js";
-import { enrich } from "../ui/metadata.js";
+import { backdrop, enrich, refreshPosters } from "../ui/metadata.js";
 
 const title = { slug:"series", rating:8, votes:250, tags:["Меха","Китайское 3D"], kind:"Сериал" };
 
@@ -39,4 +39,35 @@ test("При ошибке Шикимори сохраняется исходна
   const a={shiki:410,name:"Оригинал"};
   await enrich([a]);
   assert.deepEqual(a,{shiki:410,name:"Оригинал"});
+});
+
+test("Старая запись истории получает оригинал из трендов без потери прогресса", async t => {
+  const poster = "https://shikimori.io/steel.jpeg";
+  const request = t.mock.method(globalThis, "fetch", async () =>
+    Response.json([{id:"61469", poster:{originalUrl:poster}}]));
+  const trend = {slug:"steel", shiki:61469, poster:"big"};
+  await enrich([trend]);
+  const history = {slug:"steel", poster:"medium", episode:"12", position:134, dubbing:"Studio"};
+  await refreshPosters([history], new AbortController().signal);
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(history.poster, poster);
+  assert.equal(history.poster, trend.poster);
+  assert.equal(history.episode, "12");
+  assert.equal(history.position, 134);
+  assert.equal(history.dubbing, "Studio");
+});
+
+test("Постер другого сезона не заменяет обложку в истории", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({title:{slug:"other", poster:"wrong"}}));
+  const history = {slug:"season-two", poster:"saved"};
+  await refreshPosters([history], new AbortController().signal);
+  assert.equal(history.poster, "saved");
+});
+
+test("Фон перебирает уникальные кадры и поддерживает пустую галерею", () => {
+  const frames = ["a","a","b","c"];
+  const cycle = Array.from({length:4}, () => backdrop("steel", frames));
+  assert.equal(new Set(cycle.slice(0,3)).size, 3);
+  assert.equal(cycle[0],cycle[3]);
+  assert.equal(backdrop("empty", [], "poster"),"poster");
 });

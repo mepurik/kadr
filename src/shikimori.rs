@@ -30,7 +30,11 @@ pub async fn titles(ids: &str, cast: bool) -> Result<Value, String> {
     let client = CLIENT
         .get_or_init(|| {
             reqwest::Client::builder()
-                .user_agent("Kadr/0.5.0 (github.com/mepurik/kadr)")
+                .user_agent(concat!(
+                    "Kadr/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (github.com/mepurik/kadr)"
+                ))
                 .https_only(true)
                 .timeout(Duration::from_secs(4))
                 .build()
