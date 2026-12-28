@@ -35,7 +35,7 @@ class Billboard extends HTMLElement {
     const src = backdrop(title.slug, details?.frames, details?.background || title.poster);
     const image = el("img", {class:"still", alt:"", src});
     image.onload = () => {
-      if (!signal.aborted && this.firstChild === image) this.ambient.src = image.src;
+      if (this.ambient && !signal.aborted && this.firstChild === image) this.ambient.src = image.src;
     };
     image.onerror=()=>{image.onerror=null;image.src=title.fallback || title.poster;};
     const nav=el("div",{class:"dots"},...this.items.map((t,i)=>{
@@ -92,8 +92,10 @@ export async function home(main,signal) {
   const top=el("div"), lower=el("div");
   const entries = library("history").slice(0,14);
   const recent = el("div", {}, recentShelf(entries));
-  const ambient = el("img", {class:"ambient", alt:""});
-  main.replaceChildren(ambient, top, recent, lower);
+  const ambient = document.documentElement.dataset.background === "frames"
+    ? el("img", {class:"ambient", alt:""}) : null;
+  main.replaceChildren(top, recent, lower);
+  if (ambient) main.prepend(ambient);
   top.append(notice("Загружаем подборки…"));
   const rows=(await collection("ongoing",signal)).titles;
   if(signal.aborted)return;

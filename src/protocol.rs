@@ -38,6 +38,7 @@ pub async fn serve(
             include_bytes!("../ui/index.html"),
         ),
         "/kadr-logo.svg" => asset("image/svg+xml", include_bytes!("../assets/kadr-logo.svg")),
+        "/geometry.svg" => asset("image/svg+xml", include_bytes!("../assets/geometry.svg")),
         "/style.css" => asset("text/css; charset=utf-8", include_bytes!("../ui/style.css")),
         "/app.js" => asset(
             "text/javascript; charset=utf-8",

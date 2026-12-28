@@ -17,6 +17,49 @@ body.compact { --rail: 72px; }
 .caption button:last-child:hover { background:#bc2535; color:white; }
 .window-grip { position:fixed; z-index:7; right:0; bottom:0; width:14px; height:14px; cursor:nwse-resize; }
 main { max-width:1920px; width:100%; min-width:0; padding:26px var(--gutter) 54px; }
+html[data-background="static"] body::before,
+.background-sample.static::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--accent);
+  mask:url("/geometry.svg") repeat center / 280px 196px;
+  opacity:.45;
+  pointer-events:none;
+}
+html[data-background="static"] body::before {
+  position:fixed;
+  inset:64px 0 0 var(--rail);
+  z-index:-1;
+  mask-size:540px 378px;
+  opacity:.085;
+}
+.background-sample {
+  display:block;
+  position:relative;
+  overflow:hidden;
+  height:68px;
+  border-radius:5px;
+  background:var(--surface);
+}
+.background-sample.frames {
+  background:radial-gradient(circle at 62% 40%,var(--accent) 0 15px,transparent 16px),
+    linear-gradient(145deg,var(--surface-raised),var(--line));
+}
+.background-sample.frames::before {
+  content:"";
+  position:absolute;
+  inset:20% 0 0;
+  background:var(--surface);
+  clip-path:polygon(0 60%,17% 18%,34% 64%,47% 25%,63% 73%,86% 6%,100% 33%,100% 100%,0 100%);
+}
+.background-sample.frames::after {
+  content:"";
+  position:absolute;
+  inset:45% 0 0;
+  background:var(--canvas);
+  clip-path:polygon(0 100%,30% 52%,48% 80%,74% 14%,86% 37%,100% 0,100% 100%);
+}
 main:has(> .ambient) { isolation:isolate; }
 .ambient {
   position:fixed; inset:64px 0 0 var(--rail); z-index:-1;
