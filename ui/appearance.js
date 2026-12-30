@@ -145,6 +145,6 @@ export function appearancePanel() {
     color.value = root.dataset.theme === "red" ? "#ff6876" : "#e6ecae";
   });
   return [backgroundPanel(),el("section",{class:"settings-block"}, el("h2",{},"Интерфейс"),
-    el("div",{class:"actions"},el("label",{class:"setting-toggle"},"Цвет акцента",color),reset),
+    el("div",{class:"actions manual-accent"},el("label",{class:"setting-toggle"},"Цвет акцента",color),reset),
     slider(ranges[2]),slider(ranges[3]),toggle("glass","Матовое стекло"),toggle("oled","Чёрный фон OLED"))];
 }

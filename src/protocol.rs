@@ -11,6 +11,12 @@ pub async fn serve(
     desktop: &tao::event_loop::EventLoopProxy<crate::mini_player::Command>,
     updater: &std::sync::Arc<crate::update::Updater>,
 ) -> Response<Vec<u8>> {
+    if request.uri().host() == Some("localhost") && request.uri().path() == "/api/palette" {
+        if !local_post(&request, "application/octet-stream") {
+            return error(403, "Этот маршрут доступен из окна «Кадра».");
+        }
+        return data(Ok(crate::palette::Palette::from_rgba(request.body())));
+    }
     if request.uri().host() == Some("localhost") && request.uri().path() == "/api/watch" {
         return watch_request(request, rooms).await;
     }
@@ -265,6 +271,10 @@ async fn watch_request(
 }
 
 fn local_json_post(request: &Request<Vec<u8>>) -> bool {
+    local_post(request, "application/json")
+}
+
+fn local_post(request: &Request<Vec<u8>>, content_type: &str) -> bool {
     let headers = request.headers();
     request.method() == "POST"
         && headers
@@ -272,7 +282,7 @@ fn local_json_post(request: &Request<Vec<u8>>) -> bool {
             .is_some_and(|value| value == "https://kadr.localhost")
         && headers
             .get("content-type")
-            .is_some_and(|value| value == "application/json")
+            .is_some_and(|value| value == content_type)
 }
 
 fn mini_request(

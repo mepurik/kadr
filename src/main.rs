@@ -3,6 +3,7 @@
 mod ad_filter;
 mod catalog;
 mod mini_player;
+mod palette;
 mod protocol;
 mod shikimori;
 mod update;

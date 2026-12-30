@@ -9,6 +9,7 @@ const gpuKey = "kadr:upscale";
 const themes = [
   ["pine", "Хвойная", "Зелёные поверхности и светлые акценты"],
   ["red", "Чёрно-красная", "Чёрный фон и красные акценты"],
+  ["adaptive", "Адаптивная", "Цвета из вашего фото"],
 ];
 
 const presets = [
@@ -83,7 +84,11 @@ export function showSettings(main, signal) {
   const skip = playerPreference("skips", "Автопропуск опенинга и эндинга");
   main.replaceChildren(
     el("div", { class: "section-head" }, el("h1", {}, "Настройки")),
-    el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme)),
+    el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme),
+      el("div", { class:"adaptive-note" },
+        el("span", { class:"palette-chips", "aria-hidden":"true" }, ...["canvas","surface","raised","line","muted","accent"].map(role=>el("i", { class:"chip-"+role }))),
+        el("span", { class:"no-photo" }, "Для подбора цветов выберите «Своё фото» ниже. Пока используется графитовая палитра."),
+        el("span", { class:"with-photo" }, "Палитра подобрана по вашему фото."))),
     ...appearancePanel(),
     homePanel(),
     el("section", { class: "settings-block" }, el("h2", {}, "Воспроизведение"),
