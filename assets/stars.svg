@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="570" height="370" viewBox="0 0 570 370">
+  <defs><path id="star" d="M0-15Q1-1 12 0Q1 1 0 15Q-1 1-12 0Q-1-1 0-15" fill="white"/></defs>
+  <g stroke="white" stroke-width="1.6" opacity=".65" fill="none">
+    <path d="M41 83 105 53 131 103 189 88 207 159 131 103M308 284 349 215 416 247 481 203 507 276 416 247 395 326"/>
+  </g>
+  <g fill="white">
+    <use href="#star" x="105" y="53"/><use href="#star" x="207" y="159"/><use href="#star" x="416" y="247"/>
+    <use href="#star" x="116" y="307"/><use href="#star" x="460" y="77"/>
+    <circle cx="41" cy="83" r="3"/><circle cx="131" cy="103" r="4"/><circle cx="189" cy="88" r="3"/>
+    <circle cx="308" cy="284" r="3"/><circle cx="349" cy="215" r="4"/><circle cx="481" cy="203" r="3"/>
+    <circle cx="507" cy="276" r="4"/><circle cx="395" cy="326" r="3"/>
+    <path stroke="white" stroke-width="4" stroke-linecap="round" d="M27 277h1M204 292h1M292 74h1M313 147h1M397 41h1M526 111h1M550 310h1M141 195h1M260 348h1M24 173h1M88 235h1"/>
+  </g>
+</svg>

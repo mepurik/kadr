@@ -12,7 +12,10 @@ import { home, collection } from "./discovery.js";
 import { enrich, refreshPosters, scheduleCards } from "./metadata.js";
 import { filtered } from "./filters.js";
 
+import { setupCardActions } from "./card-actions.js";
+
 setupCinema();
+setupCardActions();
 const main = document.querySelector("#main");
 const search = document.querySelector("#search");
 let active;
@@ -27,6 +30,7 @@ setupSearch(search);
 startTheme();
 startUpdates();
 window.addEventListener("hashchange", render);
+window.addEventListener("kadr-library-change", render);
 render();
 
 async function render() {

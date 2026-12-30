@@ -5,6 +5,8 @@ import { setupUpscale } from "./upscale.js";
 import { createTransport } from "./transport.js";
 import { publishWatch, watchChanges, watchState } from "./watch-room.js";
 
+import { nextEpisode } from "./resume.js";
+
 const collator = new Intl.Collator("ru", { numeric: true });
 
 export function player(details, siteLink, savedHistory, signal) {
@@ -36,6 +38,7 @@ function controls(title, siteLink, videos, recent, signal, frames) {
     byEpisode.get(video.episode).push(video);
   }
   const episodes = Array.from(byEpisode.keys()).sort(collator.compare);
+  recent = nextEpisode(recent, episodes);
   const episode = el("select");
   const dubbing = el("select");
   const provider = el("select");
@@ -48,6 +51,7 @@ function controls(title, siteLink, videos, recent, signal, frames) {
   let playing = false;
   let showProviderMenu = false;
   let hasDuration = false;
+  let completed = false;
   let duration = 0;
   let speed = 1;
   let remoteVideo;
@@ -115,7 +119,8 @@ function controls(title, siteLink, videos, recent, signal, frames) {
     positionEpisode = video.episode;
     playing = false;
     hasDuration = false;
-    duration = 0;
+    completed = false;
+    duration = recent?.episode === video.episode && !recent.completed ? Number(recent.duration) || 0 : 0;
     speed = 1;
     command = undefined;
     lastCorrection = Date.now();
@@ -143,12 +148,13 @@ function controls(title, siteLink, videos, recent, signal, frames) {
         position: episodePosition,
         autoplay: autoPlay,
         skipEnabled: () => !guest() && transport.autoSkip.input.checked,
-        playing: value => { playing = value; transport.setPlaying(value); publish(); },
+        playing: value => { if (value) completed = false; playing = value; transport.setPlaying(value); publish(); },
         speed: value => { speed = value; transport.setSpeed(value); publish(); },
         volume: transport.setVolumeFromSource,
         duration: value => { hasDuration = true; duration=value; transport.setDuration(value, video.skips); adapter?.sourceControls(providerMenu()); },
         finishCredits: advance,
         updated: (seconds, force) => {
+          if (completed) return;
           episodePosition = seconds;
           transport.showPosition(seconds);
           if (force || Date.now() - lastSaved >= 5000) record(video);
@@ -158,6 +164,7 @@ function controls(title, siteLink, videos, recent, signal, frames) {
           playing = false;
           transport.setPlaying(false);
           episodePosition = 0;
+          completed = true;
           record(video);
           publish();
           advance();
@@ -178,6 +185,7 @@ function controls(title, siteLink, videos, recent, signal, frames) {
   function advance() {
     if (guest() || !transport.autoNext.input.checked || next.disabled) return false;
     episode.selectedIndex += 1;
+    updateStrip();
     syncDubbing();
     syncProvider();
     open({ autoPlay: true });
@@ -187,8 +195,12 @@ function controls(title, siteLink, videos, recent, signal, frames) {
   function record(video) {
     if (!trackHistory) return;
     try {
-      save("history", { ...title, episode: video.episode, dubbing: video.dubbing,
-        provider: video.provider, duration, position: episodePosition });
+      const index = episodes.indexOf(video.episode);
+      const entry = {...title, episode:video.episode, dubbing:video.dubbing,
+        provider: video.provider, duration, position: episodePosition, completed,
+        following: episodes[index+1], still: frames[index] || title.still };
+      delete entry.synopsis;
+      save("history",entry);
       lastSaved = Date.now();
       clear.hidden = false;
     } catch {
@@ -305,8 +317,7 @@ function controls(title, siteLink, videos, recent, signal, frames) {
   syncProvider();
   screen.append(placeholder());
   transport.configure(selected());
-  watchChanges(syncRoom, signal);
-  setTimeout(() => { if (!signal.aborted) syncRoom(); }, 0);
+
 
   const strip = el("div",{class:"episode-strip","aria-label":"Серии"});
   function updateStrip() {
@@ -326,6 +337,8 @@ function controls(title, siteLink, videos, recent, signal, frames) {
     if(active)strip.scrollLeft=active.offsetLeft-strip.offsetLeft-strip.clientWidth/2+active.clientWidth/2;
   }
   updateStrip();
+  watchChanges(syncRoom, signal);
+  setTimeout(() => { if (!signal.aborted) syncRoom(); }, 0);
   if(new URLSearchParams(location.hash.split("?")[1]).get("play")==="1" && !guest())open({autoPlay:true});
   return el("div", {}, watchBanner,
     el("div", { class: "player-tools" },

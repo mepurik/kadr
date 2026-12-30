@@ -2,7 +2,8 @@ import { action, el } from "./view.js";
 import { miniBindingsPanel } from "./mini-bindings.js";
 import { updatePanel } from "./updates.js";
 
-const backgroundKey = "kadr:background";
+import { startAppearance, appearancePanel } from "./appearance.js";
+import { homePanel } from "./home-layout.js";
 const themeKey = "kadr:theme";
 const gpuKey = "kadr:upscale";
 const themes = [
@@ -22,34 +23,13 @@ export function upscaleMode() {
 
 function chooseTheme(id) {
   document.documentElement.dataset.theme = id;
+  const picker = document.querySelector(".settings-block input[type=color]");
+  if (picker && !document.documentElement.dataset.accent) picker.value = id === "red" ? "#ff6876" : "#e6ecae";
   localStorage.setItem(themeKey, id);
 }
 
-function applyBackground(mode) {
-  document.documentElement.dataset.background = mode === "frames" ? "frames" : "static";
-}
-
-function backgroundPanel() {
-  const options = el("div", { class: "theme-choices", role: "group", "aria-label": "Фон приложения" });
-  for (const [mode, title, description] of [
-    ["static", "Статичный", "Узор из фигур в цветах темы"],
-    ["frames", "Кадры аниме", "Фон главной меняется вместе с баннером"],
-  ]) {
-    const button = action("", () => {
-      localStorage.setItem(backgroundKey, mode);
-      applyBackground(mode);
-      for (const option of options.children) option.setAttribute("aria-pressed", String(option === button));
-    }, "theme-choice");
-    button.setAttribute("aria-pressed", String(document.documentElement.dataset.background === mode));
-    button.append(el("span", { class: "background-sample " + mode, "aria-hidden": "true" }),
-      el("strong", {}, title), el("span", { class: "muted" }, description));
-    options.append(button);
-  }
-  return el("section", { class: "settings-block" }, el("h2", {}, "Фон приложения"), options);
-}
-
 export function startTheme() {
-  applyBackground(localStorage.getItem(backgroundKey));
+  startAppearance();
   const saved = localStorage.getItem(themeKey);
   if (themes.some(([id]) => id === saved)) {
     document.documentElement.dataset.theme = saved;
@@ -104,7 +84,8 @@ export function showSettings(main, signal) {
   main.replaceChildren(
     el("div", { class: "section-head" }, el("h1", {}, "Настройки")),
     el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme)),
-    backgroundPanel(),
+    ...appearancePanel(),
+    homePanel(),
     el("section", { class: "settings-block" }, el("h2", {}, "Воспроизведение"),
       skip.label, el("p", { class: "muted" }, "Работает в Kodik и CVH, если у серии есть таймкоды.")),
     filterPanel(),

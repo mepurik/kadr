@@ -2,6 +2,8 @@ import { action, api, credit, el, link, notice, titleRoute, updateArtwork } from
 import { library } from "./library.js";
 import { backdrop, detailsFor, enrich, refreshPosters, scheduleCards } from "./metadata.js";
 import { filtered, preferences } from "./filters.js";
+import { homeLayout, labels, weeklyTop } from "./home-layout.js";
+import { resumeNote } from "./resume.js";
 import { shelf } from "./shelf.js";
 
 export async function collection(list, signal, page=1, genre="") {
@@ -67,17 +69,16 @@ class Billboard extends HTMLElement {
 }
 customElements.define("kadr-billboard",Billboard);
 
-function recentShelf(entries) {
-  const history=entries.map(t=>({...t,note:"Серия "+t.episode+" · "+Math.floor((t.position||0)/60)+" мин"}));
-  return shelf("Продолжить просмотр",history);
-}
-
-async function latest(signal) {
-  const items=(await api("schedule",signal)).filter(i=>i.aired && i.previous && i.previous<=Date.now()/1000)
-    .sort((a,b)=>b.previous-a.previous).slice(0,20);
-  await scheduleCards(items,signal);
-  const titles=items.map(entry=>({...entry.title,note:"Серия "+entry.aired}));
-  return filtered(titles,signal);
+async function releases(signal, includeWeek) {
+  const now = Date.now()/1000;
+  const items = (await api("schedule",signal))
+    .filter(i => i.aired && i.previous && i.previous <= now)
+    .sort((a,b) => b.previous - a.previous)
+    .filter((item,i) => i < 20 || (includeWeek && item.previous > now - 7*86400));
+  for (let i=0; i<items.length && !signal.aborted; i+=50) {
+    await scheduleCards(items.slice(i,i+50),signal);
+  }
+  return filtered(items.map(entry=>({...entry.title, previous:entry.previous, note:"Серия "+entry.aired})),signal);
 }
 
 function suggestions(rows, watched) {
@@ -89,50 +90,82 @@ function suggestions(rows, watched) {
 }
 
 export async function home(main,signal) {
-  const top=el("div"), lower=el("div");
-  const entries = library("history").slice(0,14);
-  const recent = el("div", {}, recentShelf(entries));
-  const ambient = document.documentElement.dataset.background === "frames"
+  const slots = new Map(homeLayout().filter(s=>s.enabled).map(s=>[s.id,el("div",{"data-section":s.id})]));
+  const ambient = document.documentElement.dataset.background === "frames" && slots.has("banner")
     ? el("img", {class:"ambient", alt:""}) : null;
-  main.replaceChildren(top, recent, lower);
+  const loading = notice("Загружаем подборки…");
+  main.replaceChildren(...slots.values(), loading);
   if (ambient) main.prepend(ambient);
-  top.append(notice("Загружаем подборки…"));
-  const rows=(await collection("ongoing",signal)).titles;
-  if(signal.aborted)return;
-  const banner=el("kadr-billboard");
-  banner.ambient = ambient;
-  const refreshed = refreshPosters(entries,signal).then(() => {
+  if (!slots.size) {
+    main.replaceChildren(notice("Все разделы главной отключены."),link("Настроить главную","#settings"));
+    return;
+  }
+  const entries = library("history").slice(0,14);
+  const recent = slots.get("recent");
+  if (recent && entries.length) {
+    const titles = entries.map(t=>({...t,note:resumeNote(t),landscape:true}));
+    recent.append(shelf(labels.recent,titles));
+  }
+  let ongoing, calendar, refreshed;
+  function refreshHistory() {
+    return refreshed ??= refreshPosters(entries,signal).then(() => {
+      if (signal.aborted || !recent) return;
+      recent.querySelectorAll(".card").forEach((card,i) => updateArtwork(card,entries[i]));
+    });
+  }
+  const f = preferences();
+  async function load(id) {
+    if (id === "trends" || id === "banner") {
+      const rows = await (ongoing ??= collection("ongoing",signal).then(r=>r.titles));
+      if (id === "trends") return rows;
+      const banner = el("kadr-billboard");
+      banner.items = rows.filter(t=>t.poster).slice(0,5);
+      banner.ambient = ambient;
+      if (!signal.aborted && banner.items.length) slots.get(id).replaceChildren(banner);
+      return [];
+    }
+    if (id === "latest" || id === "weekly") {
+      const rows = await (calendar ??= releases(signal,slots.has("weekly")));
+      return id === "weekly" ? weeklyTop(rows,Date.now()/1000) : rows;
+    }
+    if (id === "suggested" && entries.length) {
+      await refreshHistory();
+      if (!signal.aborted) return suggestions((await collection("popular",signal)).titles,entries);
+    }
+    if (id === "season") {
+      const now = new Date();
+      return (await collection("new",signal)).titles.filter(t=>t.year===now.getFullYear() &&
+        t.season===Math.floor(now.getMonth()/3)+1);
+    }
+    if (id === "soon" && !f.soon && !f.playable) return (await collection("soon",signal)).titles;
+    return [];
+  }
+  for (const [id,slot] of slots) {
     if (signal.aborted) return;
-    recent.querySelectorAll(".card").forEach((card, i) => updateArtwork(card, entries[i]));
-  });
-  banner.items=rows.filter(t=>t.poster).slice(0,5);
-  top.replaceChildren(...(banner.items.length?[banner]:[]));
-  const trends=shelf("В тренде",rows.slice(0,16));
-  if(trends)lower.append(trends);
-  const f=preferences();
-  const sources=[
-    ["Новинки сезона",()=>collection("new",signal).then(r=>r.titles.filter(t=>t.year===new Date().getFullYear() && t.season===Math.floor(new Date().getMonth()/3)+1))],
-    ["Недавно вышедшие серии",()=>latest(signal)],
-    ["По вашей истории",async()=>{
-      if (!entries.length) return [];
-      await refreshed;
-      if (signal.aborted) return [];
-      return suggestions((await collection("popular",signal)).titles, entries);
-    }],
-    ["Ожидаемые релизы",async()=>f.soon||f.playable?[]:(await collection("soon",signal)).titles]
-  ];
-  for(const [name,load] of sources){
-    if(signal.aborted)return;
-    const slot=el("div");
-    lower.append(slot);
-    async function fill(){
-      try{
-        const titles=await load();
-        const section=shelf(name,titles.slice(0,16));
-        if(!signal.aborted)slot.replaceChildren(...(section?[section]:[]));
-      }catch(error){if(!signal.aborted)slot.replaceChildren(notice(name+" · "+error.message,fill));}
+    if (id === "recent") continue;
+    async function fill() {
+      try {
+        const titles = await load(id);
+        if (!signal.aborted && titles.length) {
+          const section = shelf(labels[id],titles.slice(0,16));
+          if (id === "weekly") {
+            section.querySelector(".shelf-head").after(el("p",{class:"weekly-note"},"По рейтингу тайтлов с новой серией за последние 7 дней"));
+          }
+          slot.replaceChildren(section);
+        }
+      } catch (error) {
+        if (id === "weekly" || id === "latest") calendar = undefined;
+        if (id === "trends" || id === "banner") ongoing = undefined;
+        if (!signal.aborted) slot.replaceChildren(notice(labels[id]+" · "+error.message,fill));
+      }
     }
     await fill();
+    if (recent && entries.length) void refreshHistory();
   }
-  if(!signal.aborted && !main.querySelector(".shelf"))lower.append(notice("Нет тайтлов с такими фильтрами."),link("Настроить фильтры","#settings"));
+  if (signal.aborted) return;
+  if (recent && entries.length) void refreshHistory();
+  loading.remove();
+  if (!main.querySelector(".shelf, kadr-billboard, .notice")) {
+    main.append(notice("Нет доступных подборок. Проверьте разделы главной и фильтры."),link("Настройки","#settings"));
+  }
 }

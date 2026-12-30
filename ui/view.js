@@ -42,15 +42,26 @@ export function titleRoute(title) {
 }
 
 export function poster(title, showScore = false, lazy = true) {
-  const score = showScore && title.rating > 0
+  const score = showScore && !title.landscape && title.rating > 0
     ? el("span", { class: "score", "aria-label": "Оценка " + title.rating.toFixed(1) }, title.rating.toFixed(1))
     : null;
-  const image = title.poster ? el("img", { src: title.poster, alt: "", loading: lazy ? "lazy" : "eager", decoding: "async" }) : null;
+  const src = title.landscape && title.still || title.poster;
+  const image = src ? el("img", { src, alt: "", loading: lazy ? "lazy" : "eager", decoding: "async" }) : null;
   if (image) image.addEventListener("error", () => {
-    if (title.fallback && title.fallback !== image.src) image.src = title.fallback;
+    if (title.landscape && image.src === title.still && title.poster && title.poster !== title.still) image.src = title.poster;
+    else if (title.fallback && title.fallback !== image.src) image.src = title.fallback;
     else image.remove();
   });
-  return el("span", { class: "poster" }, image, score);
+  const state = {released:"Вышел",ongoing:"Онгоинг",announcement:"Анонс"}[title.state];
+  const info = !title.landscape && (title.synopsis || (title.tags || []).slice(0,4).join(" · "));
+  const progress = title.duration > 0 && title.episode
+    ? el("progress",{value:title.completed ? title.duration : title.position || 0,max:title.duration,
+        "aria-label":"Прогресс серии"}) : null;
+  return el("span", { class: "poster" }, image, score,
+    showScore && info ? el("span",{class:"card-info"},el("span",{},info)) : null,
+    showScore && !title.landscape && state ? el("span",{class:"state "+title.state},state) : null,
+    title.landscape ? el("span",{class:"resume-play","aria-hidden":"true"},"▶") : null,
+    title.rank ? el("span",{class:"rank"},String(title.rank)) : null,progress);
 }
 
 const titleLengthLimit = 64;
@@ -71,23 +82,37 @@ export function credit(title) {
   return title.source ? el("a",{class:"credit",href:title.source,target:"_blank",rel:"noopener noreferrer",title:"Открыть на Шикимори"},"Шикимори ↗") : null;
 }
 
+const titles = new WeakMap();
+export function cardTitleData(card) {
+  return titles.get(card);
+}
+
 export function updateArtwork(card, title) {
+  const data = titles.get(card);
+  if (!data) return;
+  const changed = ["poster","still","synopsis","rating","state"].some(key => key in title && data[key] !== title[key]);
+  Object.assign(data,title);
   const current = card.querySelector(".poster");
-  if (title.poster && current.querySelector("img")?.src !== title.poster) {
-    current.replaceWith(poster(title, true));
+  if (changed ||
+      current.querySelector("img")?.src !== (data.landscape && data.still || data.poster)) {
+    current.replaceWith(poster(data,true));
   }
-  if (title.source && !card.querySelector(".credit")) card.append(credit(title));
+  if (data.source && !card.querySelector(".credit")) card.append(credit(data));
 }
 
 export function grid(entries) {
-  return el("div", { class: "grid" }, ...entries.map(title => {
+  const grid = el("div", { class: "grid" });
+  for (const title of entries) {
     const name = cardTitle(title.name);
-    const shortened = name !== title.name;
-    return el("div",{class:"card"},el("a", { class: "tile", href: titleRoute(title)+(title.episode?"&play=1":""), title: title.name },
-      poster(title, true),
-      title.duration && title.position ? el("progress",{value:title.position,max:title.duration}) : null,
-      el("span", { class: "tile-name", "aria-hidden": shortened ? "true" : null }, name),
-      shortened ? el("span", { class: "sr-only" }, title.name) : null,
-      el("span", { class: "tile-meta" }, title.note || [title.kind, title.year].filter(Boolean).join(" · "))),credit(title));
-  }));
+    const quick = el("button",{type:"button",class:"quick-save","aria-label":"В закладки"},"＋");
+    const card = el("div",{class:title.landscape ? "card landscape" : "card"},
+      el("a", {class:"tile", href:titleRoute(title)+(title.episode?"&play=1":""), "aria-label":title.name},
+        poster(title,true),
+        el("span",{class:"tile-name",title:title.name},name),
+        el("span",{class:"tile-meta"},title.note || [title.kind,title.year].filter(Boolean).join(" · "))),
+      quick,credit(title));
+    titles.set(card,{...title});
+    grid.append(card);
+  }
+  return grid;
 }

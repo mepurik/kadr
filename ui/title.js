@@ -19,7 +19,7 @@ export async function showTitle(main, slug, signal, backTo, retry) {
   details.background = backdrop(slug, details.frames, details.background);
   const recent = library("history").find(entry => entry.slug === title.slug);
   const playerPanel = player(details, siteLink, recent, signal);
-  const jump = action(recent ? "Продолжить с серии " + recent.episode : "Смотреть", () => {
+  const jump = action(recent ? "Продолжить с серии " + (recent.completed && recent.following || recent.episode) : "Смотреть", () => {
     const heading = playerPanel.querySelector("h2");
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "start" });

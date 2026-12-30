@@ -17,22 +17,22 @@ body.compact { --rail: 72px; }
 .caption button:last-child:hover { background:#bc2535; color:white; }
 .window-grip { position:fixed; z-index:7; right:0; bottom:0; width:14px; height:14px; cursor:nwse-resize; }
 main { max-width:1920px; width:100%; min-width:0; padding:26px var(--gutter) 54px; }
-html[data-background="static"] body::before,
-.background-sample.static::before {
+html:is([data-background="static"],[data-background="waves"],[data-background="stars"],[data-background="sakura"]) body::before,
+.background-sample:is(.static,.waves,.stars,.sakura)::before {
   content:"";
   position:absolute;
   inset:0;
   background:var(--accent);
-  mask:url("/geometry.svg") repeat center / 280px 196px;
+  mask:var(--pattern, url("/geometry.svg")) repeat center / 280px auto;
   opacity:.45;
   pointer-events:none;
 }
-html[data-background="static"] body::before {
+html:is([data-background="static"],[data-background="waves"],[data-background="stars"],[data-background="sakura"]) body::before {
   position:fixed;
   inset:64px 0 0 var(--rail);
   z-index:-1;
-  mask-size:540px 378px;
-  opacity:.085;
+  mask-size:calc(var(--pattern-width, 540px) * var(--look-scale)) auto;
+  opacity:calc(.085 * var(--look-opacity));
 }
 .background-sample {
   display:block;
@@ -64,11 +64,11 @@ main:has(> .ambient) { isolation:isolate; }
 .ambient {
   position:fixed; inset:64px 0 0 var(--rail); z-index:-1;
   width:calc(100% - var(--rail)); height:calc(100vh - 64px);
-  object-fit:cover; pointer-events:none; opacity:.17;
+  object-fit:cover; pointer-events:none; opacity:calc(.17 * var(--look-opacity));
   mask-image:linear-gradient(115deg, transparent, #0009 42%, black 92%);
 }
 .ambient:not([src]) { display:none; }
-:root[data-theme="red"] .ambient { opacity:.15; }
+:root[data-theme="red"] .ambient { opacity:calc(.15 * var(--look-opacity)); }
 .billboard,.film { position:relative; isolation:isolate; display:grid; overflow:hidden; background:var(--surface); border-radius:18px; }
 .billboard { align-items:center; min-height:clamp(345px,34vw,540px); padding:clamp(24px,4vw,70px); margin-bottom:34px; }
 .still { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 32%; z-index:-2; }

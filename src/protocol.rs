@@ -39,6 +39,33 @@ pub async fn serve(
         ),
         "/kadr-logo.svg" => asset("image/svg+xml", include_bytes!("../assets/kadr-logo.svg")),
         "/geometry.svg" => asset("image/svg+xml", include_bytes!("../assets/geometry.svg")),
+        "/appearance.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/appearance.js"),
+        ),
+        "/wallpaper.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/wallpaper.js"),
+        ),
+        "/home-layout.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/home-layout.js"),
+        ),
+        "/card-actions.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/card-actions.js"),
+        ),
+        "/resume.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/resume.js"),
+        ),
+        "/polish.css" => asset(
+            "text/css; charset=utf-8",
+            include_bytes!("../ui/polish.css"),
+        ),
+        "/waves.svg" => asset("image/svg+xml", include_bytes!("../assets/waves.svg")),
+        "/sakura.svg" => asset("image/svg+xml", include_bytes!("../assets/sakura.svg")),
+        "/stars.svg" => asset("image/svg+xml", include_bytes!("../assets/stars.svg")),
         "/style.css" => asset("text/css; charset=utf-8", include_bytes!("../ui/style.css")),
         "/app.js" => asset(
             "text/javascript; charset=utf-8",

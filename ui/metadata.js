@@ -9,10 +9,17 @@ function remember(title) {
   if (catalog.size >= 400) catalog.delete(catalog.keys().next().value);
   catalog.set(title.slug, title);
 }
+function plainText(text) {
+  return text.replace(/\[\/?[a-z_]+(?:=[^\]]+)?\]/gi, "");
+}
+
 function merge(title) {
   const item = records.get(title.shiki);
   if (!item) return;
   title.source = item.url;
+  const still = item.screenshots?.find(frame=>frame.originalUrl?.startsWith("https://"));
+  if (still) title.still = still.originalUrl;
+  if (item.description) title.synopsis = plainText(item.description).slice(0,320);
   title.name = item.russian || title.name;
   if (item.score) {
     title.rating = item.score;
@@ -52,7 +59,10 @@ export async function refreshPosters(entries, signal) {
   for (let i = 0; i < unresolved.length && !signal.aborted; i += 3) {
     await Promise.all(unresolved.slice(i, i + 3).map(async entry => {
       const detail = await api("title/" + encodeURIComponent(entry.slug), signal).catch(() => null);
-      if (detail?.title.slug === entry.slug) remember(detail.title);
+      if (detail?.title.slug === entry.slug) {
+        detail.title.still = detail.background;
+        remember(detail.title);
+      }
     }));
   }
   if (signal.aborted) return;
@@ -63,7 +73,8 @@ export async function refreshPosters(entries, signal) {
     const entry = entries[i];
     if (entry.shiki && title.shiki && entry.shiki !== title.shiki) return;
     if (entry.source && !title.source) return;
-    for (const key of ["shiki", "poster", "fallback", "source", "tags", "rating", "votes"]) {
+    for (const key of ["shiki", "poster", "fallback", "source", "tags", "rating", "votes", "state", "still", "synopsis"]) {
+      if (key === "still" && entry.still) continue;
       if (title[key] != null) entry[key] = title[key];
     }
   });
@@ -99,11 +110,13 @@ export async function scheduleCards(entries,signal) {
 export async function detailsFor(slug, signal) {
   const details = await api("title/" + encodeURIComponent(slug), signal);
   const [record] = await enrich([details.title]);
-  if (record?.description) details.description = record.description.replace(/\[\/?[a-z_]+(?:=[^\]]+)?\]/gi, "");
+  if (record?.description) details.description = plainText(record.description);
   const frames = record?.screenshots?.map(s => s.originalUrl).filter(url => url.startsWith("https://"));
   if (frames?.length) {
     details.frames = frames;
     details.background = frames[0];
   }
+  details.title.still ||= details.background;
+  details.title.synopsis ||= details.description?.slice(0,320);
   return details;
 }
