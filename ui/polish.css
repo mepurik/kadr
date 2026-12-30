@@ -40,24 +40,45 @@
 :root[data-theme="adaptive"] .screen { background:#000; }
 :root[data-theme="adaptive"] .poster { background:linear-gradient(145deg,var(--surface-raised),var(--surface)); }
 :root[data-theme="adaptive"] .manual-accent,
-:root:not([data-theme="adaptive"]) .adaptive-note,
-:root:not([data-background="custom"][data-photo-palette]) .with-photo,
-:root[data-background="custom"][data-photo-palette] .no-photo { display:none; }
+:root:not([data-theme="adaptive"]) .adaptive-note { display:none; }
 :root[data-theme="adaptive"][data-background="custom"] .user-wall { opacity:calc(.16 * var(--look-opacity)); }
 [data-theme-option="adaptive"] .theme-sample {
   background:linear-gradient(115deg,var(--adaptive-surface) 0 64%,var(--adaptive-raised) 64% 82%,var(--adaptive-line) 82%);
 }
 [data-theme-option="adaptive"] .theme-sample::before { background:var(--adaptive-accent); }
 .theme-dialog { width:min(94vw,48rem); }
-.adaptive-note { display:flex; flex-wrap:wrap; align-items:center; gap:12px; color:var(--muted); font-size:14px; }
-.palette-chips { display:flex; gap:4px; }
-.palette-chips i { width:20px; height:20px; border:1px solid #ffffff24; border-radius:50%; }
-.chip-canvas { background:var(--adaptive-canvas); }
-.chip-surface { background:var(--adaptive-surface); }
-.chip-raised { background:var(--adaptive-raised); }
-.chip-line { background:var(--adaptive-line); }
-.chip-muted { background:var(--adaptive-muted); }
-.chip-accent { background:var(--adaptive-accent); }
+.adaptive-note { display:grid; gap:18px; padding-top:6px; min-width:0; }
+.palette-tools, .palette-caption { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.palette-modes { display:flex; gap:2px; padding:3px; border-radius:10px; background:var(--canvas); }
+.palette-mode,.palette-reset { font-size:14px; padding:8px 13px; border:none; border-radius:7px; color:var(--muted); background:none; }
+.palette-mode[aria-pressed="true"] { color:var(--text); background:var(--surface-raised); }
+.palette-mode:hover,.palette-reset:hover { color:var(--accent); }
+.palette-import { font-size:14px; min-height:38px; color:var(--text); }
+.palette-chips { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+.palette-chip { display:grid; justify-items:center; gap:3px; min-width:0; }
+.settings-block .palette-chip label { position:relative; cursor:pointer; color:var(--text); justify-items:center; gap:8px; }
+.settings-block .palette-chip input[type="color"] {
+  width:40px; height:40px; padding:0; border-radius:50%; overflow:hidden;
+  outline:1px solid #ffffff47; outline-offset:2px; transition:outline-color .15s;
+}
+.palette-chip input[type="color"]:is(:hover,:focus-visible) { outline:2px solid var(--accent); }
+.palette-chip input::-webkit-color-swatch-wrapper { padding:0; }
+.palette-chip input::-webkit-color-swatch { border:none; border-radius:50%; }
+.palette-chip input[type="text"] {
+  color:var(--muted); font:12px/1.5 Consolas,monospace; text-align:center;
+  width:9ch; background:none; border:1px solid transparent; border-radius:4px;
+}
+.palette-chip input[type="text"]:is(:hover,:focus) { background:var(--canvas); border-color:var(--line); }
+.palette-chip input:disabled { opacity:.5; cursor:not-allowed; }
+.palette-caption { font-size:13px; color:var(--muted); }
+.palette-message { flex:1 1 270px; }
+.palette-message.warning { background:#211e18; color:#ffe4ae; padding:8px; border-radius:6px; }
+.palette-reset { background:var(--canvas); font-size:13px; }
+.palette-message.warning + .palette-reset { color:#fff; background:#26262e; }
+:root[data-oled="true"] .palette-chip:first-child label::after { content:"OLED"; font-size:11px; grid-row:1; position:absolute; margin-top:12px; color:white; background:#000; padding:0 3px; border-radius:3px; pointer-events:none; }
+@media(max-width:850px) {
+  .palette-chips { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:18px; }
+}
 @media(prefers-reduced-motion:no-preference) {
   :root[data-theme="adaptive"], [data-theme="adaptive"] :is(.settings-block,.theme-choice,.topbar nav,.transport,.button) {
     transition:background-color .25s ease, color .25s ease, border-color .25s ease;

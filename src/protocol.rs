@@ -45,6 +45,14 @@ pub async fn serve(
         ),
         "/kadr-logo.svg" => asset("image/svg+xml", include_bytes!("../assets/kadr-logo.svg")),
         "/geometry.svg" => asset("image/svg+xml", include_bytes!("../assets/geometry.svg")),
+        "/palette.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/palette.js"),
+        ),
+        "/palette-editor.js" => asset(
+            "text/javascript; charset=utf-8",
+            include_bytes!("../ui/palette-editor.js"),
+        ),
         "/appearance.js" => asset(
             "text/javascript; charset=utf-8",
             include_bytes!("../ui/appearance.js"),

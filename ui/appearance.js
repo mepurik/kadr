@@ -100,6 +100,7 @@ function backgroundPanel() {
     root.dataset.background = mode;
     if (mode !== "custom") custom()?.remove();
     localStorage.setItem(key,mode);
+    window.dispatchEvent(new Event("kadr-wall-colors"));
     update();
   }
   for (const [id,name] of backgrounds) {

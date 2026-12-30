@@ -1,4 +1,17 @@
-// Store the palette and image atomically. Legacy profiles store just a Blob.
+function decodePhoto(image) {
+  if (!["image/jpeg","image/png","image/webp"].includes(image.type) || image.size > 20 * 1024 * 1024) {
+    throw Error("Выберите PNG, JPEG или WebP до 20 МБ.");
+  }
+  return createImageBitmap(image);
+}
+
+// A palette-only import never enters the wallpaper store or the visible canvas.
+export async function colorsFromPhoto(file) {
+  const bitmap = await decodePhoto(file);
+  try { return await samplePalette(bitmap); }
+  finally { bitmap.close(); }
+}
+
 async function samplePalette(bitmap) {
   const sample = document.createElement("canvas");
   sample.width = Math.min(24, bitmap.width);
@@ -21,6 +34,7 @@ function setPalette(colors) {
     else root.style.removeProperty("--photo-" + role);
   }
   root.toggleAttribute("data-photo-palette", Boolean(colors));
+  window.dispatchEvent(new Event("kadr-wall-colors"));
 }
 
 async function imageStore(value) {
@@ -55,11 +69,8 @@ export async function wallpaper(file) {
   const saved = file ? null : await imageStore();
   const image = file ?? saved?.image ?? saved;
   if (!image) return false;
-  if (!["image/jpeg","image/png","image/webp"].includes(image.type) || image.size > 20 * 1024 * 1024) {
-    throw Error("Выберите PNG, JPEG или WebP до 20 МБ.");
-  }
   let colors = saved?.colors;
-  const bitmap = await createImageBitmap(image);
+  const bitmap = await decodePhoto(image);
   const canvas = document.createElement("canvas");
   canvas.className = "user-wall";
   canvas.setAttribute("aria-hidden", "true");

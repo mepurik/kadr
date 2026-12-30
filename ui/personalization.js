@@ -3,13 +3,14 @@ import { miniBindingsPanel } from "./mini-bindings.js";
 import { updatePanel } from "./updates.js";
 
 import { startAppearance, appearancePanel } from "./appearance.js";
+import { paletteEditor, restorePalette } from "./palette-editor.js";
 import { homePanel } from "./home-layout.js";
 const themeKey = "kadr:theme";
 const gpuKey = "kadr:upscale";
 const themes = [
   ["pine", "Хвойная", "Зелёные поверхности и светлые акценты"],
   ["red", "Чёрно-красная", "Чёрный фон и красные акценты"],
-  ["adaptive", "Адаптивная", "Цвета из вашего фото"],
+  ["adaptive", "Адаптивная", "По фону, из фото или вручную"],
 ];
 
 const presets = [
@@ -24,13 +25,14 @@ export function upscaleMode() {
 
 function chooseTheme(id) {
   document.documentElement.dataset.theme = id;
-  const picker = document.querySelector(".settings-block input[type=color]");
+  const picker = document.querySelector(".manual-accent input[type=color]");
   if (picker && !document.documentElement.dataset.accent) picker.value = id === "red" ? "#ff6876" : "#e6ecae";
   localStorage.setItem(themeKey, id);
 }
 
 export function startTheme() {
   startAppearance();
+  restorePalette();
   const saved = localStorage.getItem(themeKey);
   if (themes.some(([id]) => id === saved)) {
     document.documentElement.dataset.theme = saved;
@@ -85,10 +87,7 @@ export function showSettings(main, signal) {
   main.replaceChildren(
     el("div", { class: "section-head" }, el("h1", {}, "Настройки")),
     el("section", { class: "settings-block" }, el("h2", {}, "Тема"), themeChoices(chooseTheme),
-      el("div", { class:"adaptive-note" },
-        el("span", { class:"palette-chips", "aria-hidden":"true" }, ...["canvas","surface","raised","line","muted","accent"].map(role=>el("i", { class:"chip-"+role }))),
-        el("span", { class:"no-photo" }, "Для подбора цветов выберите «Своё фото» ниже. Пока используется графитовая палитра."),
-        el("span", { class:"with-photo" }, "Палитра подобрана по вашему фото."))),
+      paletteEditor(signal)),
     ...appearancePanel(),
     homePanel(),
     el("section", { class: "settings-block" }, el("h2", {}, "Воспроизведение"),
