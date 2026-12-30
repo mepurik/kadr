@@ -90,6 +90,11 @@ main:has(> .ambient) { isolation:isolate; }
 .shelf-head { display:flex; gap:8px; align-items:center; margin-bottom:15px; }
 .shelf-head h2 { margin-right:auto; font-size:clamp(21px,2vw,32px); }
 .arrow { width:32px; height:32px; font:24px/1 Segoe UI; border-radius:50%; background:var(--surface-raised); }
+.shelf-head .arrow { display:grid; place-items:center; flex:0 0 32px; }
+.shelf-head .arrow svg {
+  display:block; width:16px; height:16px; fill:none; stroke:currentColor;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
 .arrow:hover { color:var(--accent); }
 .grid.strip,.episode-strip { display:flex; gap:16px; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none; padding:4px; margin:-4px; }
  .card { position:relative; min-width:0; }

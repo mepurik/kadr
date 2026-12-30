@@ -87,9 +87,30 @@ function field(title, attrs) {
   return { input, label: el("label", {}, title, input) };
 }
 
+function roomGuide() {
+  const steps = [
+    ["Проверьте адрес", "В поле «IPv4 ведущего» укажите адрес вашего ПК, доступный друзьям. Если вы в одной сети Wi-Fi, обычно подходит адрес, который «Кадр» подставил сам."],
+    ["Создайте комнату", "Придумайте пароль из 6 или более символов и нажмите «Создать комнату». Оставьте «Кадр» открытым, пока идёт просмотр."],
+    ["Пригласите друзей", "Нажмите «Скопировать код» и отправьте друзьям в личном сообщении код из 10 символов и пароль. Отдельно передавать IP-адрес не нужно."],
+    ["Подключитесь и начните просмотр", "Друзья открывают «Совместный просмотр» в «Кадре», вводят код и пароль в разделе «Войти в комнату» и нажимают «Подключиться». Ведущий нажимает «Выбрать тайтл» и запускает серию через Kodik."],
+  ];
+  return el("section", { class:"room-guide", "aria-labelledby":"room-guide-heading" },
+    el("h2", { id:"room-guide-heading" }, "Как создать комнату и пригласить друзей"),
+    el("ol", {}, ...steps.map(([title, text]) =>
+      el("li", {}, el("strong", {}, title), el("p", {}, text)))),
+    el("details", { class:"room-network" },
+      el("summary", {}, "Какой IPv4 выбрать, если друзья в другой сети?"),
+      el("p", {}, el("strong", {}, "Через общую виртуальную сеть. "),
+        "Подключитесь к одной сети VPN, в которой участники видят друг друга. Введите IPv4 вашего ПК в этой сети. Этот вариант подходит и при CGNAT."),
+      el("p", {}, el("strong", {}, "Напрямую через интернет. "),
+        "Укажите публичный IPv4. Если ПК за роутером, перенаправьте входящий TCP-порт 41786 на тот же порт этого ПК."),
+      el("p", {}, "Если гости не могут войти, проверьте, разрешены ли входящие подключения к Kadr.exe в брандмауэре Windows для выбранной сети. Если изменили адрес, пересоздайте комнату и отправьте новый код.")));
+}
+
 export async function showWatch(main, signal) {
   const contents = el("div", { class: "room-content" }, notice("Проверяем комнату…"));
-  main.replaceChildren(el("div", { class: "section-head" }, el("h1", {}, "Совместный просмотр")), contents);
+  const guide = roomGuide();
+  main.replaceChildren(el("div", { class: "section-head" }, el("h1", {}, "Совместный просмотр")), contents, guide);
   try {
     apply(await request("status"));
     if (signal.aborted) return;
@@ -115,7 +136,12 @@ export async function showWatch(main, signal) {
     const joinPass = field("Пароль комнаты", { name: "password", type: "password", minlength: 6, maxlength: 128, required: true, autocomplete: "off" });
     return el("div", { class: "room-grid" },
       roomForm("Создать комнату", "Создать комнату", "host", [ip, pass],
-        "В локальной сети подойдёт адрес этого ПК. Для подключения через интернет введите публичный IPv4 и перенаправьте TCP-порт 41786 на этот ПК."),
+        action("Какой адрес указать?", () => {
+          const network = guide.querySelector(".room-network");
+          network.open = true;
+          network.querySelector("summary").focus({preventScroll:true});
+          network.scrollIntoView({block:"center"});
+        }, "room-help")),
       roomForm("Войти в комнату", "Подключиться", "join", [code, joinPass],
         "Попросите у ведущего код из 10 символов и пароль."));
   }

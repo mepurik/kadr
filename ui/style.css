@@ -192,6 +192,29 @@ nav [data-connected="true"]::before { content: ""; display: inline-block; vertic
 .room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: 1rem; max-width: 66rem; }
 .room-card { display: grid; gap: .85rem; background: var(--surface); padding: 1.25rem; border: 1px solid var(--line); border-radius: 9px; }
 .room-card input { background: var(--canvas); border: 1px solid var(--line); border-radius: 6px; padding: .55rem .65rem; width: 100%; }
+.room-help { border:0; background:none; color:var(--accent); padding:0; font:inherit; }
+.room-help:hover { text-decoration:underline; }
+.room-guide { max-width:66rem; margin-top:1.75rem; }
+.room-guide h2 { font-size:clamp(1.25rem,2vw,1.55rem); }
+.room-guide ol {
+  margin:1rem 0; padding:0; list-style:none; counter-reset:step;
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(290px,45%)),1fr)); gap:1.2rem 1.5rem;
+}
+.room-guide li {
+  counter-increment:step; display:grid; grid-template-columns:2rem minmax(0,1fr);
+  gap:.25rem .75rem; align-content:start;
+}
+.room-guide li::before {
+  content:counter(step); grid-row:1 / 3; display:grid; place-items:center;
+  width:2rem; height:2rem; border-radius:50%; font-weight:700;
+  background:color-mix(in srgb,var(--accent) 12%,var(--surface)); color:var(--accent);
+}
+.room-guide li strong { padding-top:.2rem; }
+.room-guide p { color:var(--muted); font-size:.94rem; line-height:1.5; margin:0; }
+.room-network { border-top:1px solid var(--line); padding-top:1rem; }
+.room-network summary { cursor:pointer; color:var(--accent); font-weight:600; }
+.room-network p { margin-top:.65rem; max-width:85ch; }
+.room-network strong { color:var(--text); }
 .room-feedback:empty { display: none; }
 .room-active { width: min(100%, 38rem); }
 .invite-code { padding: .48rem .7rem; border: 1px solid var(--line); border-radius: 6px; color: var(--accent); background: var(--canvas); font-size: 1.22rem; letter-spacing: .12em; user-select: all; }
